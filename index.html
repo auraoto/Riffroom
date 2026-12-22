@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f7f5">
+  <title>Riffroom</title>
+  <script>
+    (() => {
+      let theme;
+      try { if(localStorage.getItem('riffroom.language')==='ru') document.documentElement.lang='ru' } catch {}
+      try { theme=localStorage.getItem('riffroom.theme') } catch {}
+      if(theme==='dark' || (!theme && matchMedia('(prefers-color-scheme: dark)').matches))
+        document.documentElement.dataset.theme='dark';
+    })();
+  </script>
+  <link rel="icon" href="assets/pick.svg">
+  <link rel="stylesheet" href="src/style.css">
+  <script defer src="src/i18n.js"></script>
+  <script defer src="src/icons.js"></script>
+  <script defer src="src/drums.js"></script>
+  <script defer src="src/music.js"></script>
+  <script defer src="src/midi.js"></script>
+  <script defer src="assets/strings.js"></script>
+  <script defer src="assets/bass.js"></script>
+  <script defer src="assets/drums.js"></script>
+  <script defer src="src/sound.js"></script>
+  <script defer src="src/neck.js"></script>
+  <script defer src="src/player.js"></script>
+  <script defer src="src/patterns.js"></script>
+  <script defer src="src/bass.js"></script>
+  <script defer src="src/drum-editor.js"></script>
+  <script defer src="src/app.js"></script>
+</head>
+<body style="visibility:hidden">
+  <header>
+    <div class="frame bar">
+      <h1><img src="assets/pick.svg" width="38" height="38" alt="">Riffroom</h1>
+      <i class="divider"></i>
+      <button id="title" title="Переименовать трек"><span>Мой трек</span><i data-icon="pen" data-size="15"></i></button>
+      <span id="saved" title="Сохранено на этом устройстве" data-icon="cloud"></span>
+      <div class="spacer"></div>
+      <select id="language" title="Language / Язык" aria-label="Language / Язык"><option value="en">EN</option><option value="ru">RU</option></select>
+      <button id="theme" class="icon" aria-label="Тёмная тема"></button>
+      <button id="help" class="icon" title="Как играть" aria-label="Как играть" data-icon="help" data-size="21"></button>
+      <i class="divider"></i>
+      <button id="open" class="btn" title="Открыть проект" aria-label="Открыть проект"><i data-icon="folder"></i><span>Открыть</span></button>
+      <input id="file" type="file" accept=".json,application/json" hidden>
+      <button id="export" class="btn dark" aria-label="Экспорт"><i data-icon="export" data-size="18"></i><span>Экспорт</span><i data-icon="down" data-size="15"></i></button>
+    </div>
+  </header>
+  <main class="frame">
+    <section aria-label="Гитара">
+      <div class="controls">
+        <div class="guitars" role="group" aria-label="Тип гитары">
+          <button data-guitar="acoustic"><i data-icon="acoustic" data-size="22"></i>Акустика</button>
+          <button data-guitar="electric"><i data-icon="electric" data-size="22"></i>Электро</button>
+          <button data-guitar="bass" aria-label="Бас-гитара"><i data-icon="bass" data-size="22"></i>Бас</button>
+          <button id="drumMode"><i data-icon="drums" data-size="21"></i><span></span></button>
+        </div>
+        <div id="drumMix" hidden></div>
+        <div id="bassSettings" hidden>
+          <div class="string-count" role="group" aria-label="Количество струн">
+            <button data-count="4" title="E A D G">4 струны</button>
+            <button data-count="5" title="B E A D G">5 струн</button>
+          </div>
+          <label class="switch" title="Играть вместе с гитарной последовательностью"><input id="bassBacking" type="checkbox"><i></i><span>С гитарой</span></label>
+        </div>
+        <div class="drive" hidden>
+          <label for="drive"><i data-icon="bolt" data-size="16"></i>Distortion</label>
+          <input type="range" min="0" max="100" id="drive">
+          <output id="percent" for="drive"></output>
+        </div>
+        <div class="spacer"></div>
+        <label class="switch"><input id="names" type="checkbox"><i></i><span>Ноты на грифе</span></label>
+        <i class="divider"></i>
+        <div class="sound">
+          <button id="mute" class="icon" aria-label="Выключить звук" title="Выключить звук"></button>
+          <input type="range" min="0" max="100" id="volume" aria-label="Громкость">
+        </div>
+      </div>
+      <div id="pads" hidden></div>
+      <div id="neck">
+        <div class="wood" aria-label="Интерактивный гриф гитары. Нажмите на струну, чтобы сыграть ноту">
+          <canvas></canvas><canvas></canvas>
+        </div>
+        <div class="fret-labels">
+          <div class="numbers"></div>
+          <button class="left icon" aria-label="Предыдущие лады" title="Предыдущие лады" data-icon="left" data-size="17"></button>
+          <button class="right icon" aria-label="Следующие лады" title="Следующие лады" data-icon="right" data-size="17"></button>
+        </div>
+      </div>
+    </section>
+    <section class="editor" aria-label="Редактор трека">
+      <div id="drumEditor" hidden></div>
+      <div class="topline">
+        <div class="modes" role="group" aria-label="Способ ввода">
+          <button data-mode="chords"><i data-icon="chords" data-size="19"></i>Аккорды</button>
+          <button data-mode="groove" hidden><i data-icon="wave" data-size="19"></i>Бас-линия</button>
+          <button data-mode="notes"><i data-icon="note" data-size="19"></i>Ноты</button>
+          <button data-mode="tabs"><i data-icon="tabs" data-size="19"></i>Табы</button>
+        </div>
+        <div class="rhythm">
+          <span>Бой</span>
+          <button class="select" id="pattern"><span></span><i data-icon="down" data-size="16"></i></button>
+          <button id="newBeat" class="icon" title="Создать свой бой" aria-label="Создать свой бой" data-icon="plus" data-size="18"></button>
+          <div id="strokes"></div>
+          <button id="preview" title="Прослушать бой" aria-label="Прослушать бой"></button>
+        </div>
+        <div class="bass-tools" hidden>
+          <label>Тоника <select id="bassRoot" aria-label="Тоника"></select></label>
+          <label>Ритм <select id="bassPreset" aria-label="Ритм баса"></select></label>
+        </div>
+        <div class="melody-tools" hidden>
+          <label class="switch"><input type="checkbox" id="backing"><i></i><span>С аккордами</span></label>
+          <label>Длительность <select id="duration" aria-label="Длительность">
+            <option value="16">1</option><option value="8">1/2</option><option value="4" selected>1/4</option>
+            <option value="2">1/8</option><option value="1">1/16</option>
+          </select></label>
+        </div>
+      </div>
+      <div class="workspace">
+        <div id="palette"></div>
+        <div class="seq-head">
+          <h2>Последовательность</h2><span id="count"></span>
+          <div class="spacer"></div>
+          <button id="recordDrums" aria-pressed="false" hidden><i></i><span></span></button>
+          <button id="bassGenerate" hidden title="Создать бас по аккордам гитары"><i data-icon="chords" data-size="16"></i><span>По аккордам</span></button>
+          <button id="undo" class="icon" aria-label="Отменить" title="Отменить (Ctrl + Z)" data-icon="undo" data-size="18"></button>
+          <button id="redo" class="icon" aria-label="Повторить" title="Повторить (Ctrl + Y)" data-icon="redo" data-size="18"></button>
+          <i class="divider"></i>
+          <button id="clear" title="Очистить последовательность" aria-label="Очистить"><i data-icon="trash" data-size="17"></i><span>Очистить</span></button>
+        </div>
+        <div id="timeline"></div>
+      </div>
+      <div class="player">
+        <div class="buttons">
+          <button id="prev" class="icon" title="К началу" aria-label="К началу" data-icon="prev" data-size="22"></button>
+          <button id="play" title="Играть (пробел)" aria-label="Играть" data-icon="play" data-size="24"></button>
+          <button id="stop" class="icon" title="Стоп" aria-label="Стоп" data-icon="stop" data-size="21"></button>
+          <button id="loop" class="icon toggle" title="Повторять по кругу (L)" aria-label="Повторять по кругу" aria-pressed="false"><i data-icon="loop" data-size="19"></i><span>По кругу</span></button>
+        </div>
+        <div class="progress">
+          <output id="time">00:00</output>
+          <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Позиция в треке">
+          <output id="total">00:10</output>
+        </div>
+        <label id="drumToggle" class="switch" hidden><input type="checkbox" id="withDrums"><i></i><span></span></label>
+        <div class="tempo">
+          <button id="metro" class="icon toggle" title="Метроном" aria-label="Метроном" aria-pressed="false" data-icon="metronome" data-size="22"></button>
+          <div class="stepper">
+            <button class="icon" id="slower" title="Медленнее" aria-label="Медленнее" data-icon="minus" data-size="16"></button>
+            <label><input id="bpm" min="40" max="240" type="number" aria-label="Темп в ударах в минуту"> BPM</label>
+            <button class="icon" id="faster" title="Быстрее" aria-label="Быстрее" data-icon="plus" data-size="16"></button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <dialog id="dialog"></dialog>
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>

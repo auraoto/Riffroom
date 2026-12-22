@@ -1,0 +1,95 @@
+Riffroom Community License 1.0
+Copyright (c) 2026 whywithme
+GitHub: https://github.com/auraoto
+
+English
+
+1. Scope and permission
+This license covers the original Riffroom code and materials that the author
+has the right to license. Subject to these terms, you may inspect, download,
+build, run and modify Riffroom, create public forks and distribute the
+original or modified software free of charge.
+
+2. Attribution
+Keep this entire license and all copyright notices in every copy. In each
+public fork and distribution, prominently credit "Riffroom by whywithme"
+and link to https://github.com/auraoto and the original Riffroom repository
+in the README or accompanying documentation. Identify your changes and
+their authors. Do not claim original authorship or imply endorsement.
+
+3. Public source and same terms
+Every fork must be public. When sharing any version, including a binary,
+publish its complete corresponding source code, modifications and build
+instructions in a public repository accessible free of charge. Include a
+link to that source with the distribution. Keep it available while you
+distribute the version. License your modifications under this same license
+without additional restrictions. Do not distribute closed-source versions.
+
+4. No sales
+You may not sell, rent, sublicense for a fee, charge for access to, or
+otherwise distribute Riffroom or its derivatives for payment, directly or
+indirectly. This includes paid bundles, products, services and subscriptions.
+These restrictions apply to source code and compiled versions alike.
+
+5. Music and third-party materials
+You may use and sell music you create with Riffroom. This license claims
+no rights in your music. Third-party components, fonts and samples remain
+under their own terms. Retain their required notices. See the accompanying
+Manrope-OFL.txt and Samples-license.txt files. This license does not grant
+rights to third-party material beyond its applicable terms.
+
+6. Other terms
+All rights not expressly granted are reserved. Nothing here restricts rights
+available under applicable law or separately granted under platform terms.
+Permission under this license ends automatically upon breach. To the extent
+permitted by law, the software is provided as is, without warranty, and the
+author is not liable for damages arising from its use.
+
+Русский
+
+1. Область действия и разрешения
+Лицензия распространяется на оригинальный код и материалы Riffroom,
+которые автор вправе лицензировать. При соблюдении этих условий разрешено
+изучать, скачивать, собирать, запускать и изменять Riffroom, создавать
+публичные форки и бесплатно распространять исходную и изменённые версии.
+
+2. Указание авторства
+Сохраняйте полный текст лицензии и все уведомления об авторских правах
+в каждой копии. В README или сопроводительной документации каждого
+публичного форка и каждой распространяемой версии на видном месте укажите
+«Riffroom by whywithme», ссылку на https://github.com/auraoto и ссылку
+на оригинальный репозиторий Riffroom. Обозначьте изменения и их авторов.
+Нельзя присваивать авторство оригинала или создавать впечатление, что
+автор одобрил вашу версию.
+
+3. Публичный код и сохранение условий
+Все форки должны быть публичными. При распространении любой версии,
+включая готовую сборку, опубликуйте полный соответствующий исходный код,
+изменения и инструкции по сборке в общедоступном бесплатном репозитории.
+Приложите ссылку на этот код к распространяемой версии. Сохраняйте доступ
+к коду всё время, пока распространяете версию. Предоставляйте свои изменения
+на условиях этой же лицензии без дополнительных ограничений. Распространение
+версий с закрытым исходным кодом запрещено.
+
+4. Запрет продажи
+Запрещено продавать Riffroom и производные версии, сдавать их в аренду,
+выдавать платные сублицензии, взимать плату за доступ или иным образом
+распространять их за прямое или косвенное вознаграждение. Запрет включает
+платные комплекты, продукты, сервисы и подписки. Он распространяется
+как на исходный код, так и на готовые сборки.
+
+5. Музыка и сторонние материалы
+Разрешено использовать и продавать музыку, созданную в Riffroom.
+Эта лицензия не даёт автору программы прав на вашу музыку. Для сторонних
+компонентов, шрифтов и семплов действуют их собственные условия.
+Сохраняйте предусмотренные ими уведомления. См. прилагаемые файлы
+Manrope-OFL.txt и Samples-license.txt. Эта лицензия не предоставляет
+дополнительных прав на сторонние материалы.
+
+6. Прочие условия
+Все явно не предоставленные права сохраняются за правообладателями.
+Лицензия не ограничивает права, предусмотренные применимым законом или
+отдельно предоставленные условиями платформы. При нарушении условий
+разрешения по этой лицензии автоматически прекращаются. В пределах,
+допустимых законом, программа предоставляется как есть, без гарантий,
+и автор не отвечает за ущерб от её использования.

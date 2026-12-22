@@ -1,0 +1,92 @@
+# Riffroom 1.0
+
+**English** · [Русский](README.ru.md)
+
+Riffroom is an offline music studio for acoustic guitar, electric guitar, bass and drums. Build a chord progression, add a melody, and export your arrangement as audio or MIDI.
+
+## Run on Windows x64
+
+Start **Riffroom.exe**. You can move the EXE to its own folder. The interface, sounds, font and WebView2 loader are embedded. The application extracts its loader into a temporary subfolder of `%LOCALAPPDATA%\Riffroom` and removes it on normal exit.
+
+Windows needs [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). If the app reports a missing runtime, install the Evergreen Runtime and launch again. The ZIP also includes examples, documentation and license files.
+
+English is the default. Choose **RU** or **EN** in the top bar to save your project and reload the interface. Use the moon or sun button to switch themes.
+
+The source folder also contains **Riffroom.html**, a standalone version for Edge or Chrome. Browser and Windows versions have separate local saves. Use a JSON project to move your work between them.
+
+## Play your first track
+
+1. Choose **Open** and load **Band demo.json** for a four-bar arrangement. **Band demo.wav** is its audio preview. **Пример.json** is a guitar study.
+2. Press **Space** to play or pause, **Esc** to stop and **L** to toggle looping. Adjust the BPM or turn on the metronome to practise.
+3. Click the track title to rename it. Use **Ctrl + Z** to undo and **Ctrl + Y** to redo. Export the current project before opening a different one if you want to keep both.
+
+## Guitar
+
+Choose **Acoustic** or **Electric**. On electric guitar, raise **Distortion** from 0% for a heavier sound. Click or drag across the fretboard. Play open strings to the left of the nut. Arrows reveal frets up to 22. Standard tuning runs from low E to high E (E A D G B E).
+
+- **Chords** — click a shape to append it. **More** opens all 96 shapes. Click a sequence card to edit it or drag it to reorder. A circle marks an open string, a cross a muted string. Finger numbers appear on the fretboard.
+- **Notes** — choose a duration and octave, then click keys or the fretboard. Click a step to edit it. Use **Rest** for silence.
+- **Tabs** — select a cell and type a fret from 0 to 22. Click again to choose a fret visually. Arrow keys move the cursor and Delete clears a cell. Notes in one column play together. Clicking the fretboard advances the cursor.
+- Notes and Tabs edit the same melody. Enable **With chords** to repeat the chord progression under it. Return to Chords to play the accompaniment alone.
+
+### Strumming and split bars
+
+Choose a pattern under **Strum**. The small play button previews a bar. A dashed line marks a chord change. In **Split six-stroke**, the change follows the first two downstrokes (↓ ↓ | ↑ ↑ ↓ ↑). **Split eight-stroke** also changes after two downstrokes.
+
+To split just one bar, use a regular strum for the sequence. Click one card, enable **Split chord**, select a split pattern and edit each diagram. Preview with the speaker and save. Am — [F | Dm] — C — G takes four bars. Moving the card keeps both chords and a copy of the pattern. Turning the split off keeps the first chord.
+
+A global split pattern pairs adjacent ordinary cards. An unpaired card or a card with its own split takes a full bar.
+
+### Custom patterns
+
+Click **+** beside the strum name or copy a library pattern. Choose 8 or 16 steps. Pick down, up, mute, bass, skip or one of the three upper strings, then click individual steps. A skip lets notes ring. Mute stops them. Click a matching stroke again to erase it.
+
+For a split, choose the chord change step and leave at least one stroke on each side. Name, preview and save your pattern. The project includes the selected pattern. Other saved patterns remain in the local library.
+
+## Bass
+
+Choose **4 strings** (E1 A1 D2 G2) or **5 strings** (B0 E1 A1 D2 G2). Switching to four strings prompts you before raising low notes or phrases by an octave.
+
+Choose a root and groove in **Bassline**. Click a root, fifth or octave to place a note. Click again for a rest. **+ Phrase** copies the selected eight steps to the end. Change the root to transpose the copy. A new groove replaces the selected eight steps. Notes and Tabs edit the same bassline, including other pitches and durations.
+
+Use **From chords** to build a bassline that follows guitar changes, including split bars. This replaces the bassline and enables **With guitar**. You can edit the result freely. Regenerate it to follow later chord changes. Accompaniment uses the last guitar with a clean sound and repeats to the end of the bassline.
+
+## Drums
+
+Choose an acoustic or electronic kit. Play the pads with the mouse or **A S D F G H J K** for kick, snare, closed hat, open hat, high tom, floor tom, ride and crash.
+
+1. Choose a groove or fill for the selected bar. Select **Soft**, **Normal** or **Accent** and click or drag across the 16-step grid. Click a matching hit again to erase. Right-click or Shift-click for an accent. A closed hi-hat cuts off an open one.
+2. Enable **Loop**, click **Record pads** and play along. Hits snap to the nearest step. End recording to keep listening or stop playback. Swing delays every second sixteenth note.
+3. Set individual levels in the mixer. **M** mutes a lane and **S** isolates it. Adjust **Drum level** for the whole kit.
+4. Duplicate, add or drag bars to arrange up to 128 bars. **Clear bar** empties one bar. **Clear** resets the drum sequence.
+5. Enable **Chords**, **Bass** or **Melody** after creating those parts. Shorter parts repeat to the length of the longest part, rounded up to a whole bar. In guitar or bass mode, enable **With drums** to add the drum sequence.
+
+## Save and export
+
+The app saves the latest project and loop setting locally. The Windows profile is in `%LOCALAPPDATA%\Riffroom\Profile`. Use **Export** for a permanent copy.
+
+| Format | Contents |
+| --- | --- |
+| JSON | All parts, selected patterns and settings. Use Open to resume editing. |
+| WAV | One pass of the current mix, including effects and volume, without metronome or looping. Mono PCM, 44.1 kHz, 16 bit. |
+| MIDI | Standard MIDI File 1 with tempo, pitch, timing and dynamics. Parts use separate tracks. Drums use channel 10. The sound depends on the receiving synthesizer. |
+
+The editor supports 256 chord cards and 1,024 steps per melody or bassline.
+
+## Build from source
+
+Open `index.html` for the split source version. The audio engine uses Web Audio. Tests and HTML builds require Node.js with no additional packages. For the Windows x64 build, install PowerShell 7, LLVM-MinGW with `clang++` and `windres`, and the Microsoft.Web.WebView2 NuGet SDK. The script defaults to version 1.0.1901.177 in the local NuGet cache. Pass `-WebView2Sdk` to select a different unpacked SDK folder.
+
+```powershell
+node --test tests/*.test.mjs
+node tools/build.mjs
+.\tools\windows.ps1
+```
+
+The Windows script rebuilds the HTML, embeds the loader and writes `Riffroom-win-x64` and `Riffroom-win-x64.zip`.
+
+## Credits
+
+- [Drum samples](https://github.com/backmeupplz/drumkit-kits) include Virtuosity Drums by Versilian Studios and Karoryfer Samples (CC0) and LM-2 by Oramics/Sampled (public domain). The recordings were trimmed, converted to mono, level adjusted and encoded as MP3.
+- Guitar and bass samples by Iowa and Karoryfer from Nicholaus Brosowsky’s [tonejs-instruments](https://github.com/nbrosowsky/tonejs-instruments) are licensed under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Playback adjusts pitch and volume and applies effects. See `Samples-license.txt`.
+- [Manrope](https://github.com/google/fonts/tree/main/ofl/manrope) uses the SIL Open Font License 1.1. See `Manrope-OFL.txt`. WebView2 terms and notices accompany the Windows package.
