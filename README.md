@@ -1,22 +1,26 @@
-# Riffroom 1.0
+# Riffroom 1.1
 
 **English** · [Русский](README.ru.md)
 
 Riffroom is an offline music studio for acoustic guitar, electric guitar, bass and drums. Build a chord progression, add a melody, and export your arrangement as audio or MIDI.
 
+**New in 1.1** — Use Codex or another assistant over the Model Context Protocol (MCP) to arrange tracks, edit individual parts and control playback in Riffroom.
+
 ## Run on Windows x64
 
 Start **Riffroom.exe**. You can move the EXE to its own folder. The interface, sounds, font and WebView2 loader are embedded. The application extracts its loader into a temporary subfolder of `%LOCALAPPDATA%\Riffroom` and removes it on normal exit.
 
-Windows needs [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). If the app reports a missing runtime, install the Evergreen Runtime and launch again. The ZIP also includes examples, documentation and license files.
+Windows needs [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). If the app reports a missing runtime, install the Evergreen Runtime and launch again. The release ZIP includes documentation and license files.
 
 English is the default. Choose **RU** or **EN** in the top bar to save your project and reload the interface. Use the moon or sun button to switch themes.
 
-The source folder also contains **Riffroom.html**, a standalone version for Edge or Chrome. Browser and Windows versions have separate local saves. Use a JSON project to move your work between them.
+Run `node tools/build.mjs` to create **Riffroom.html**, a standalone version for Edge or Chrome. Browser and Windows versions have separate local saves. Use a JSON project to move your work between them.
 
 ## Control Riffroom from Codex or another MCP client
 
 The Windows EXE also works as a local MCP server over standard input/output. Start Riffroom normally and click **MCP → Allow control for this session → Done**. Keep the window open. The green dot indicates that access is enabled. Turn the switch off or close or reload the window to revoke access.
+
+### Codex CLI
 
 To register the server in Codex, run this once in PowerShell in the folder containing the EXE. If you move the EXE, update the registered path.
 
@@ -25,7 +29,26 @@ codex mcp add riffroom -- (Resolve-Path .\Riffroom.exe).Path --mcp
 codex mcp get riffroom
 ```
 
-Restart Codex if needed. To unregister, run `codex mcp remove riffroom`. For other local stdio clients, use **MCP → Copy JSON** or set the absolute path to the same executable as the command and pass `--mcp` as its sole argument.
+Restart Codex if needed. To unregister, run `codex mcp remove riffroom`.
+
+### Other MCP clients
+
+Choose a local server with the `stdio` transport. In Riffroom, click **MCP → Copy JSON**. If your client uses `mcpServers`, merge the `riffroom` entry into its existing server settings. Replace the sample path with the absolute path to your EXE.
+
+```json
+{
+  "mcpServers": {
+    "riffroom": {
+      "command": "C:/Apps/Riffroom/Riffroom.exe",
+      "args": ["--mcp"]
+    }
+  }
+}
+```
+
+### Check the connection
+
+Ask your assistant “Use the riffroom server’s `get_project` tool to report the project title and tempo without changing anything.” Compare the response with the Riffroom window. If the server is registered but the project is unavailable, check the green dot and the path to the running EXE. Enable access again after restarting Riffroom.
 
 Try “Use riffroom to read my project, set the tempo to 100 BPM, add a five-string bassline and a rock beat under the existing chords, then play the mix.” The server exposes 14 tools including `get_project`, `arrange`, individual track editing, playback, undo and MIDI download. One `arrange` call is one undo step. The server has no arbitrary file or shell commands. MIDI uses the normal download flow.
 
@@ -33,7 +56,7 @@ Access is off by default. While enabled, local software running the same EXE can
 
 ## Play your first track
 
-1. Choose **Open** and load **Band demo.json** for a four-bar arrangement. **Band demo.wav** is its audio preview. **Пример.json** is a guitar study.
+1. Create a chord progression or, if the demos are included, choose **Open** and load **Band demo.json** for a four-bar arrangement. **Band demo.wav** is its audio preview. **Пример.json** is a guitar study.
 2. Press **Space** to play or pause, **Esc** to stop and **L** to toggle looping. Adjust the BPM or turn on the metronome to practise.
 3. Click the track title to rename it. Use **Ctrl + Z** to undo and **Ctrl + Y** to redo. Export the current project before opening a different one if you want to keep both.
 
@@ -92,10 +115,9 @@ The editor supports 256 chord cards and 1,024 steps per melody or bassline.
 
 ## Build from source
 
-Open `index.html` for the split source version. The audio engine uses Web Audio. Tests and HTML builds require Node.js with no additional packages. For the Windows x64 build, install PowerShell 7, LLVM-MinGW with `clang++` and `windres`, and the Microsoft.Web.WebView2 NuGet SDK. The script defaults to version 1.0.1901.177 in the local NuGet cache. Pass `-WebView2Sdk` to select a different unpacked SDK folder.
+Open `index.html` for the split source version. The audio engine uses Web Audio. HTML builds require Node.js with no additional packages. For the Windows x64 build, install PowerShell 7, LLVM-MinGW with `clang++` and `windres`, and the Microsoft.Web.WebView2 NuGet SDK. The script defaults to version 1.0.1901.177 in the local NuGet cache. Pass `-WebView2Sdk` to select a different unpacked SDK folder.
 
 ```powershell
-node --test tests/*.test.mjs
 node tools/build.mjs
 .\tools\windows.ps1
 ```
