@@ -14,6 +14,23 @@ English is the default. Choose **RU** or **EN** in the top bar to save your proj
 
 The source folder also contains **Riffroom.html**, a standalone version for Edge or Chrome. Browser and Windows versions have separate local saves. Use a JSON project to move your work between them.
 
+## Control Riffroom from Codex or another MCP client
+
+The Windows EXE also works as a local MCP server over standard input/output. Start Riffroom normally and click **MCP → Allow control for this session → Done**. Keep the window open. The green dot indicates that access is enabled. Turn the switch off or close or reload the window to revoke access.
+
+To register the server in Codex, run this once in PowerShell in the folder containing the EXE. If you move the EXE, update the registered path.
+
+```powershell
+codex mcp add riffroom -- (Resolve-Path .\Riffroom.exe).Path --mcp
+codex mcp get riffroom
+```
+
+Restart Codex if needed. To unregister, run `codex mcp remove riffroom`. For other local stdio clients, use **MCP → Copy JSON** or set the absolute path to the same executable as the command and pass `--mcp` as its sole argument.
+
+Try “Use riffroom to read my project, set the tempo to 100 BPM, add a five-string bassline and a rock beat under the existing chords, then play the mix.” The server exposes 14 tools including `get_project`, `arrange`, individual track editing, playback, undo and MIDI download. One `arrange` call is one undo step. The server has no arbitrary file or shell commands. MIDI uses the normal download flow.
+
+Access is off by default. While enabled, local software running the same EXE can read and modify the project. Only enable it for trusted clients. An external AI service may receive project data through its client. Edits are autosaved. Export a JSON copy before large changes. The HTML version does not expose MCP.
+
 ## Play your first track
 
 1. Choose **Open** and load **Band demo.json** for a four-bar arrangement. **Band demo.wav** is its audio preview. **Пример.json** is a guitar study.
@@ -86,6 +103,8 @@ node tools/build.mjs
 The Windows script rebuilds the HTML, embeds the loader and writes `Riffroom-win-x64` and `Riffroom-win-x64.zip`.
 
 ## Credits
+
+- The Windows MCP adapter uses [JSON for Modern C++](https://github.com/nlohmann/json) 3.12.0 by Niels Lohmann (MIT). See `JSON-LICENSE.txt`.
 
 - [Drum samples](https://github.com/backmeupplz/drumkit-kits) include Virtuosity Drums by Versilian Studios and Karoryfer Samples (CC0) and LM-2 by Oramics/Sampled (public domain). The recordings were trimmed, converted to mono, level adjusted and encoded as MP3.
 - Guitar and bass samples by Iowa and Karoryfer from Nicholaus Brosowsky’s [tonejs-instruments](https://github.com/nbrosowsky/tonejs-instruments) are licensed under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Playback adjusts pitch and volume and applies effects. See `Samples-license.txt`.

@@ -18,6 +18,8 @@
 #define MIDL_INTERFACE(id) struct __declspec(uuid(id))
 #endif
 #include <WebView2.h>
+#include "bridge.hpp"
+int runMcp();
 
 using Microsoft::WRL::ComPtr;
 namespace {
@@ -93,6 +95,87 @@ HRESULT reply(ICoreWebView2*,ICoreWebView2WebResourceRequestedEventArgs* args) {
     return FAILED(hr) ? hr : args->put_Response(response.Get());
 }
 
+// Called only on the window thread. Nonblocking I/O keeps playback and
+// WebView2 responsive. A connection carries one newline-framed request.
+class StudioPipe {
+    bridge::Pipe pipe;
+    enum Phase { idle, receiving, processing, sending, draining } phase=idle;
+    std::string input,output;
+    size_t sent=0;
+    ULONGLONG deadline=0;
+    unsigned long long counter=0;
+    std::wstring prefix;
+    void reset(){
+        DisconnectNamedPipe(pipe.value);
+        phase=idle;
+        input.clear();output.clear();sent=0;
+    }
+public:
+    static constexpr UINT timer=72;
+    void disable(){
+        KillTimer(window,timer);
+        if(pipe.value!=INVALID_HANDLE_VALUE){reset();pipe.close();}
+    }
+    void enable(){
+        if(pipe.value!=INVALID_HANDLE_VALUE)return;
+        pipe.value=CreateNamedPipeW(bridge::name(),PIPE_ACCESS_DUPLEX|FILE_FLAG_FIRST_PIPE_INSTANCE,
+            PIPE_TYPE_BYTE|PIPE_READMODE_BYTE|PIPE_NOWAIT|PIPE_REJECT_REMOTE_CLIENTS,
+            1,65536,65536,1000,nullptr);
+        if(pipe.value==INVALID_HANDLE_VALUE || !SetTimer(window,timer,25,nullptr)){
+            disable();web->PostWebMessageAsString(L"mcp:error");return;
+        }
+        web->PostWebMessageAsString(L"mcp:ready");
+    }
+    void receive(const std::wstring& msg){
+        if(msg==L"mcp:info"){
+            const auto response=L"mcp:path:"+bridge::imagePath(GetCurrentProcess());
+            web->PostWebMessageAsString(response.c_str());
+        }
+        else if(msg==L"mcp:on")enable();
+        else if(msg==L"mcp:off")disable();
+        else if(phase==processing && msg.starts_with(prefix)){
+            output=bridge::utf8(msg.substr(prefix.size()))+"\n";
+            if(output.size()>bridge::limit)output="{\"error\":\"Project exceeds 2 MiB. Request a single part.\"}\n";
+            phase=sending;
+        }
+    }
+    void poll(){
+        auto h=pipe.value;
+        if(!web||h==INVALID_HANDLE_VALUE)return;
+        if(phase==idle){
+            if(!ConnectNamedPipe(h,nullptr)){
+                auto err=GetLastError();
+                if(err==ERROR_PIPE_LISTENING)return;
+                if(err!=ERROR_PIPE_CONNECTED){reset();return;}
+            }
+            ULONG pid=0;
+            if(!GetNamedPipeClientProcessId(h,&pid)||!bridge::sameImage(pid)){reset();return;}
+            phase=receiving;
+            deadline=GetTickCount64()+12000;
+        }
+        DWORD available=0;
+        if(GetTickCount64()>deadline||!PeekNamedPipe(h,nullptr,0,nullptr,&available,nullptr)){reset();return;}
+        if(phase==receiving && available){
+            char chunk[65536]; DWORD n=0;
+            if(!ReadFile(h,chunk,sizeof(chunk),&n,nullptr)){reset();return;}
+            input.append(chunk,n);
+            if(input.size()>bridge::limit){reset();return;}
+            if(input.ends_with('\n')){
+                prefix=L"mcp:"+std::to_wstring(++counter)+L":";
+                phase=processing;
+                const auto message=prefix+bridge::wide(input);
+                if(FAILED(web->PostWebMessageAsString(message.c_str())))reset();
+            }
+        }
+        if(phase==sending){
+            DWORD n=0;
+            if(!WriteFile(h,output.data()+sent,DWORD(output.size()-sent),&n,nullptr)){reset();return;}
+            sent+=n;
+            if(sent==output.size())phase=draining;
+        }
+    }
+} studioPipe;
+
 HRESULT setup() {
     HRESULT hr=controller->get_CoreWebView2(&web);
     if (FAILED(hr)) return hr;
@@ -110,6 +193,7 @@ HRESULT setup() {
             LPWSTR source=nullptr, message=nullptr;
             if (SUCCEEDED(e->get_Source(&source)) && source && !wcscmp(source,home) &&
                 SUCCEEDED(e->TryGetWebMessageAsString(&message)) && message) {
+                studioPipe.receive(message);
                 BOOL dark=!wcscmp(message,L"theme:dark");
                 if (dark || !wcscmp(message,L"theme:light"))
                     DwmSetWindowAttribute(window,20,&dark,sizeof(dark)); // DWMWA_USE_IMMERSIVE_DARK_MODE
@@ -130,6 +214,7 @@ HRESULT setup() {
             LPWSTR url=nullptr;
             e->get_Uri(&url);
             if (!url || wcscmp(url,home)) e->put_Cancel(TRUE);
+            else studioPipe.disable();
             CoTaskMemFree(url);
             return S_OK;
         });
@@ -229,6 +314,9 @@ void start(EmbeddedLoader& loader) {
 }
 LRESULT CALLBACK windowProc(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp) {
     switch (msg) {
+    case WM_TIMER:
+        if(wp==StudioPipe::timer)studioPipe.poll();
+        return 0;
     case WM_SIZE:
         if (controller) {
             controller->put_IsVisible(wp!=SIZE_MINIMIZED);
@@ -250,6 +338,7 @@ LRESULT CALLBACK windowProc(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp) {
         if (controller) controller->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
         return 0;
     case WM_DESTROY:
+        studioPipe.disable();
         window=nullptr;
         if (controller) controller->Close();
         web.Reset();controller.Reset();environment.Reset();
@@ -260,7 +349,8 @@ LRESULT CALLBACK windowProc(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp) {
 }
 } // namespace
 
-int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR,int show) {
+int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR args,int show) {
+    if(args && !wcscmp(args,L"--mcp"))return runMcp();
     if (FAILED(CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED))) return 1;
     WNDCLASSW cls{};
     cls.hInstance=instance;

@@ -787,6 +787,100 @@
       e.preventDefault();if(line()[tabIndex])setTab(tabString,-1);
     }
   });
+  function setupMcp(host){
+    const button=$('#mcp');
+    let active=false,exe='Riffroom.exe';
+    button.hidden=false;
+    button.title=local('Connect an external AI assistant','Подключить внешнего ИИ-ассистента');
+    function update(){
+      pressed(button,active);
+      if(!$('#allowMcp'))return;
+      $('#allowMcp').checked=active;
+      $('#allowMcp').disabled=false;
+      $('#mcpCommand').value=JSON.stringify({mcpServers:{riffroom:{command:exe,args:['--mcp']}}},null,2);
+    }
+    button.onclick=()=>{
+      modal(local('MCP connection','Подключение MCP'),`
+        <label class="switch"><input id="allowMcp" type="checkbox"><i></i>${local('Allow control for this session','Разрешить управление на этот сеанс')}</label>
+        <p>${local('Local clients using this EXE can read and edit the open project, play music and request MIDI downloads. Enable only for trusted clients. Reloading the window turns access off.','Локальные клиенты через этот EXE смогут читать и менять открытый проект, управлять воспроизведением и запускать экспорт MIDI. Включайте только для доверенных клиентов. При перезагрузке окна доступ отключается.')}</p>
+        <p>${local('Use this configuration in a client that supports local stdio servers. Keep Riffroom open.','Оставьте Riffroom открытым. Настройки для клиентов с поддержкой локальных серверов stdio')}</p>
+        <textarea id="mcpCommand" aria-label="MCP JSON" readonly rows="9" spellcheck="false"></textarea>
+        <div class="dialog-actions"><button class="btn" id="copyMcp">${icon('copy',16)}${local('Copy JSON','Копировать JSON')}</button>
+        <button class="btn dark" id="doneMcp">${local('Done','Готово')}</button></div>`);
+      update();
+      $('#allowMcp').onchange=e=>{
+        e.target.disabled=true;
+        if(!e.target.checked){active=false;update()}
+        host.postMessage(e.target.checked?'mcp:on':'mcp:off');
+      };
+      $('#doneMcp').onclick=()=>dialog.close();
+      $('#copyMcp').onclick=async e=>{
+        const area=$('#mcpCommand'),btn=e.currentTarget;
+        area.select();
+        try{await navigator.clipboard.writeText(area.value);btn.textContent=local('Copied','Скопировано')}
+        catch{btn.textContent='Ctrl + C'}
+      };
+    };
+    function summary(){
+      return {title:p.title,view:mode,guitar:p.guitar,drive:p.drive,bpm:p.bpm,volume:p.volume,pattern:p.pattern,
+        chords:p.sequence.map(c=>typeof c==='string'?c:c.first+'|'+c.second),melodySteps:p.melody.length,
+        bassSteps:p.bass?.melody.length??0,drumBars:p.drums?.bars.length??0,
+        durationTicks:Music.score(p,mode).total,playing:player.playing,loop:loopEnabled};
+    }
+    async function run(name,args){
+      if(name==='stop'){player.stop();return {playing:false}}
+      if(name==='get_project'){
+        const s=args.section;
+        if(s==='all')return {...summary(),project:Music.portable(p)};
+        if(s==='chords')return {sequence:p.sequence,pattern:p.pattern,patterns:Music.patterns,customPatterns:Music.portable(p).customPatterns};
+        if(['bass','drums','melody'].includes(s))return {[s]:p[s]};
+        return {...summary(),patterns:Object.keys(Music.patterns),customPatterns:Object.keys(Music.portable(p).customPatterns)};
+      }
+      if(dialog.open && !$('#allowMcp'))throw Error('Close the editor dialog first');
+      if(name==='play'){
+        if(!Music.score(p,mode).total)throw Error('Current view is empty');
+        if(args.loop!==undefined){setRepeat(args.loop);save()}
+        await player.start();
+        if(!player.playing)throw Error('Playback did not start');
+      }else if(name==='undo'){
+        if(!history.length)throw Error('No edit to undo');
+        restore(history,future);
+      }else if(name==='export_midi'){
+        const score=Music.score(p,mode);
+        if(!score.total)throw Error('Nothing to export');
+        download(new Blob([Midi.encode(p,score)],{type:'audio/midi'}),p.title,'mid');
+        return {downloadRequested:true};
+      }else{
+        const edit=StudioEdit.apply(p,mode,name,args);
+        change(()=>{
+          p=edit.project;selected=tabIndex=0;
+          openMode(edit.view);
+          timeline.scrollLeft=palette.scrollLeft=0;
+        });
+        toast(local('MCP · Project updated. Undo with Ctrl + Z','MCP · Проект обновлён. Отмена — Ctrl + Z'));
+      }
+      return summary();
+    }
+    host.addEventListener('message',async event=>{
+      const msg=event.data;
+      if(typeof msg!=='string')return;
+      if(msg.startsWith('mcp:path:')){exe=msg.slice(9);update();return}
+      if(msg==='mcp:ready'||msg==='mcp:error'){
+        active=msg==='mcp:ready';update();
+        if(!active)toast(local('MCP unavailable. Check other Riffroom windows.','MCP недоступен. Проверьте другие окна Riffroom.'));
+        return;
+      }
+      const prefix=msg.match(/^mcp:\d+:/)?.[0];
+      if(!prefix||!active)return;
+      try{
+        const request=JSON.parse(msg.slice(prefix.length));
+        const result=await run(request.name,request.arguments);
+        host.postMessage(prefix+JSON.stringify(result));
+      }catch(err){host.postMessage(prefix+JSON.stringify({error:String(err.message)}))}
+    });
+    update();host.postMessage('mcp:info');
+  }
+  if(window.chrome?.webview)setupMcp(window.chrome.webview);
   Neck.init($('#neck'),handleNeck);
   status(false,false);render();
   Sound.warm(p.guitar,isBass()?line().slice(0,8):[chords.Am]).catch(()=>{});

@@ -740,3 +740,11 @@ dialog:has(.beat-editor,.library){width:min(602px,94%);max-height:92dvh;--tile:#
   .pad .head{width:7.8vh}
   #pads{margin-bottom:12px}
 }
+#mcp{font:800 12px Manrope;height:32px;padding:0 10px;gap:6px;border-radius:9px;border:1px solid var(--line);color:var(--muted);flex-shrink:0}
+#mcp i{background:currentColor;width:7px;height:7px;border-radius:50%}
+#mcp:hover{border-color:var(--orange);color:var(--ink)}
+#mcp[aria-pressed=true]{color:var(--accent);border-color:var(--orange);background:var(--peach)}
+#mcp[aria-pressed=true] i{background:#2bad86}
+#mcpCommand{display:block;width:100%;resize:vertical;min-height:110px;border:1px solid var(--line);border-radius:8px;padding:9px 12px;font:12px/1.5 Consolas,monospace;background:var(--soft);color:var(--ink);overflow-wrap:anywhere}
+@media(max-width:890px){.bar:has(#mcp:not([hidden])) .divider{display:none}.bar:has(#mcp:not([hidden])){gap:5px}}
+@media(max-width:575px){.bar:has(#mcp:not([hidden])) h1{font-size:0;gap:0}#mcp{padding:0 6px}}
