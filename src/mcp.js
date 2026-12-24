@@ -12,7 +12,7 @@ const StudioEdit=(()=>{
   }
   function drums(old,options){
     const d=old??Drums.create();
-    for(const key of ['volume','swing','enabled','chords','bass','melody'])
+    for(const key of ['volume','swing','enabled','chords','bass','melody','piano'])
       if(options[key]!==undefined)d[key]=options[key];
     if(options.kit)d.kit=options.kit==='electronic'?1:0;
     if(options.bars)d.bars=options.bars.map(spec=>{
@@ -70,7 +70,7 @@ const StudioEdit=(()=>{
     });
     if(a.notes&&a.tabs)throw Error('Notes and tabs share a track');
     if(a.notes||a.tabs)p.melody=steps(a.notes??a.tabs,6);
-    let view=a.view??(a.drums?'drums':a.guitar==='bass'?'bass':a.guitar?'chords':a.bass?'bass':
+    let view=a.view??(a.drums?'drums':a.piano?'piano':a.guitar==='bass'?'bass':a.guitar?'chords':a.bass?'bass':
       a.notes?'notes':a.tabs?'tabs':a.chords||a.strum||a.pattern?'chords':mode);
     const bassView=view==='bass'||view==='groove'||(original.guitar==='bass'&&!a.view&&!a.guitar&&!a.notes&&!a.tabs&&['tabs','notes','drums'].includes(view));
     if(a.bass||bassView){
@@ -95,6 +95,15 @@ const StudioEdit=(()=>{
     if(p.bass)p.bass.guitar=voice;
     p.guitar=bassView?'bass':voice;
     if(view==='bass')view=tool==='set_tabs'?'tabs':'groove';
+    if(a.piano||view==='piano'){
+      const opts={...a.piano};
+      if(opts.fromChords){
+        if(opts.bars||!p.sequence.length)throw Error('Provide chords without piano bars');
+        opts.bars=Music.pianoFromChords(p);
+      }
+      p.piano=Music.parsePiano({...p.piano,...opts});
+    }
+    if(a.drums?.piano&&!p.piano?.bars.some(b=>b.length))throw Error('Create piano notes first');
     if(a.drums||view==='drums')p.drums=drums(p.drums,a.drums??{});
     if(a.drums?.bass&&!p.bass?.melody.length)throw Error('Create a bassline first');
     if(a.drums?.melody&&!p.melody.length)throw Error('Create a melody first');

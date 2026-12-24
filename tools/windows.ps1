@@ -25,7 +25,10 @@ try {
     Copy-Item -LiteralPath "$WebView2Sdk\LICENSE.txt" -Destination "$out\WebView2-LICENSE.txt"
     Copy-Item -LiteralPath "$WebView2Sdk\NOTICE.txt" -Destination "$out\WebView2-NOTICE.txt"
     Copy-Item -LiteralPath 'native\JSON-LICENSE.txt','LICENSE','README.md','README.ru.md','assets\Manrope-OFL.txt','assets\Samples-license.txt' -Destination $out
-    $files = 'Riffroom.exe','JSON-LICENSE.txt','WebView2-LICENSE.txt','WebView2-NOTICE.txt','LICENSE','README.md','README.ru.md','Manrope-OFL.txt','Samples-license.txt'
+    $pictures = Join-Path $out 'screenshots'
+    New-Item -ItemType Directory -Path $pictures -Force | Out-Null
+    Copy-Item -Path 'screenshots/*.png' -Destination $pictures
+    $files = 'screenshots','Riffroom.exe','JSON-LICENSE.txt','WebView2-LICENSE.txt','WebView2-NOTICE.txt','LICENSE','README.md','README.ru.md','Manrope-OFL.txt','Samples-license.txt'
     Compress-Archive -LiteralPath ($files | ForEach-Object {Join-Path $out $_}) -DestinationPath "$out.zip" -Force
     Get-Item -LiteralPath "$out\Riffroom.exe","$out.zip" | Select-Object Name,Length
 } finally {

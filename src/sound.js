@@ -3,7 +3,7 @@
 const Sound=(() => {
   let context,live,decoder;
   const library=new Map(),available={};
-  for(const name of ['acoustic','electric','bass']) {
+  for(const name of ['acoustic','electric','bass','piano','pianoForte']) {
     available[name]=Object.keys(samples[name]).map(Number);
   }
   function nearest(name,n) {
@@ -21,7 +21,7 @@ const Sound=(() => {
         while(start<a.length-1 && Math.abs(a[start])<0.008) start++;
         const offset=Math.max(0,start/buffer.sampleRate-.003);
         let energy=0;
-        const count=Math.floor(buffer.sampleRate*.25);
+        const count=Math.min(a.length-start,Math.floor(buffer.sampleRate*.25));
         for(let i=start;i<start+count;i++) energy+=a[i]*a[i];
         const level=Math.min(1.7,.175/Math.sqrt(energy/count));
         return {buffer,offset,level};
@@ -42,10 +42,15 @@ const Sound=(() => {
       bank['kit'+kit+'-'+i]={buffer,level:Math.min(1.7,target/Math.sqrt(sum/len))};
     }));
   }
+  const layer=v=>v>=94?'pianoForte':'piano';
   async function warm(name,events) {
     const drum=events.find(e=>e.track==='drums');
     if(drum)await warmKit(drum.kit);
     const pitches=new Map();
+    for(const e of events)if(e.stroke==='P'){
+      const voice=layer(e.velocity),root=nearest(voice,e.pitch);
+      pitches.set(voice+root,[voice,root]);
+    }
     for(const ev of events) ev.frets?.forEach((f,i)=>{
       if(f<0)return;
       const voice=ev.instrument||name,n=nearest(voice,Music.pitchAt(ev.frets,i));
@@ -126,8 +131,9 @@ const Sound=(() => {
     release(key,at) {
       const v=this.voices.get(key);
       if(!v) return;
-      v.cut.gain.setTargetAtTime(0,at,.006);
-      v.source.stop(at+.035);
+      const fade=key.startsWith('hand')?.045:.006;
+      v.cut.gain.setTargetAtTime(0,at,fade);
+      v.source.stop(at+fade*6);
       this.voices.delete(key);
     }
     stop(at=this.ctx.currentTime) {
@@ -137,6 +143,26 @@ const Sound=(() => {
       const {ctx}=this;
       const {stroke,track,frets,length}=event;
       guitar=event.instrument||guitar;
+      if(stroke==='P'){
+        const voice=layer(event.velocity),root=nearest(voice,event.pitch);
+        const {buffer,offset,level}=bank[voice+root];
+        const source=ctx.createBufferSource(),cut=gain(ctx,1);
+        source.buffer=buffer;
+        source.playbackRate.value=2**((event.pitch-root)/12);
+        const start=offset+elapsed*source.playbackRate.value;
+        if(start>=buffer.duration)return;
+        const key=track+event.pitch;
+        this.release(key,when);
+        const amp=gain(ctx,level*.62*event.level/100*(event.velocity/96)**1.35);
+        const end=when+length*step-elapsed;
+        amp.gain.setTargetAtTime(0,end,.052);
+        source.connect(amp).connect(cut).connect(this.band);
+        source.start(when,start);
+        source.stop(end+.32);
+        this.voices.set(key,{source,cut});
+        source.onended=()=>{if(this.voices.get(key)?.source===source)this.voices.delete(key)};
+        return;
+      }
       if(stroke==='kit'){
         const {buffer,level}=bank['kit'+event.kit+'-'+event.sample];
         const key=(event.live?'pad':'kit')+event.row,source=ctx.createBufferSource(),cut=gain(ctx,1);

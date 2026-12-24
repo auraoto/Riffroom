@@ -76,11 +76,15 @@ function createPlayer(project, getMode, display, status, fail) {
         const found=new Set();
         for(let i=r.eventIndex-1;i>=0;i--) {
           const ev=score.events[i];
+          if(ev.track==='piano'){
+            if(at<ev.time+ev.length)rig.play(ev,rig.ctx.currentTime+.035,r.step,r.guitar,(at-ev.time)*r.step);
+            continue;
+          }
           if(ev.track==='drums'||found.has(ev.track))continue;
           found.add(ev.track);
           if(at<ev.time+ev.length)
             rig.play(ev,rig.ctx.currentTime+.035,r.step,r.guitar,(at-ev.time)*r.step);
-          if(found.size===3)break;
+
         }
       }
       r.beat=Math.ceil(at/4)*4;

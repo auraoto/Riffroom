@@ -148,7 +148,7 @@ const Music = (() => {
   }
   const defaultProject = () => ({
     version:1,title:translate('Мой трек'),untitled:true,guitar:'acoustic',drive:0,volume:75,bpm:96,
-    drums:null,bass:null,pattern:'six',customPatterns:{},sequence:['Am','F','C','G'],melody:[],backing:false
+    piano:null,drums:null,bass:null,pattern:'six',customPatterns:{},sequence:['Am','F','C','G'],melody:[],backing:false
   });
   function getPattern(p) {
     return patterns[p.pattern] || p.customPatterns[p.pattern];
@@ -235,13 +235,49 @@ const Music = (() => {
     return items;
   }
   const size=items=>items.reduce((sum,x)=>sum+x.ticks,0);
+  function newPiano(){
+    return {bars:[[]],volume:80,sustain:false,chords:false,bass:false,melody:false};
+  }
+  function parsePiano(data){
+    if(!data||typeof data!=='object'||Array.isArray(data))throw Error('Invalid piano track');
+    const piano={...newPiano(),...data};
+    const valid=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max;
+    const invalid=()=>{throw Error('Invalid piano track')};
+    if(!Array.isArray(piano.bars)||!valid(piano.bars.length,1,128)||!valid(piano.volume,0,100)||
+       !['sustain','chords','bass','melody'].every(k=>typeof piano[k]==='boolean'))invalid();
+    let count=0;
+    const bars=piano.bars.map(bar=>{
+      if(!Array.isArray(bar)||bar.length>128||(count+=bar.length)>4096)invalid();
+      const last=new Map();
+      return bar.map(n=>{
+        if(!n||!valid(n.pitch,21,108)||!valid(n.start,0,15)||!valid(n.ticks,1,16-n.start)||
+           !valid(n.velocity??90,1,127))invalid();
+        return {pitch:n.pitch,start:n.start,ticks:n.ticks,velocity:n.velocity??90};
+      }).sort((a,b)=>a.start-b.start).map(n=>{
+        if(last.get(n.pitch)>n.start)invalid();
+        last.set(n.pitch,n.start+n.ticks);
+        return n;
+      });
+    });
+    const {volume,sustain,chords,bass,melody}=piano;
+    return {bars,volume,sustain,chords,bass,melody};
+  }
+  function pianoFromChords(p){
+    return bars(p).map(({keys,pattern})=>keys.flatMap((key,i)=>{
+      const frets=chords[key].frets;
+      const pitches=new Set(frets.flatMap((f,s)=>f<0?[]:[60+pitchAt(frets,s)%12]));
+      const start=i?pattern.split:0,end=i||keys.length===1?16:pattern.split;
+      return [...pitches].map(pitch=>({pitch,start,ticks:end-start,velocity:90}));
+    }));
+  }
   function score(p,mode) {
     const bass=p.guitar==='bass';
     const isChords=!bass && mode==='chords';
     const rhythm=strum(p);
-    const kit=mode==='drums',d=p.drums;
+    const keys=mode==='piano',kit=mode==='drums'||keys,d=keys?p.piano:p.drums;
+    const pianoLength=(keys||d?.piano&&kit)&&p.piano?.bars.some(b=>b.length)?p.piano.bars.length*16:0;
     const main=kit?[]:bass?p.bass.melody:isChords?rhythm:p.melody;
-    const total=kit?Math.ceil(Math.max(d.bars.length*16,d.chords?size(rhythm):0,
+    const total=kit?Math.ceil(Math.max(pianoLength,keys&&p.drums?.enabled?p.drums.bars.length*16:0,d.bars.length*16,d.chords?size(rhythm):0,
       d.bass&&p.bass?size(p.bass.melody):0,d.melody?size(p.melody):0)/16)*16:size(main);
     const events=[],offsets=[];
     function append(items,track,repeat=false,instrument=p.guitar) {
@@ -265,6 +301,18 @@ const Music = (() => {
     const guitar=bass?p.bass.guitar:p.guitar;
     if(kit){
       for(let t=0;t<total;t+=16){offsets.push(t);main.push({ticks:16})}
+      if(pianoLength && p.piano.volume){
+        for(let base=0;base<total;base+=16){
+          const bar=p.piano.bars[(base/16)%p.piano.bars.length];
+          const next=new Map();
+          for(const n of [...bar].sort((a,b)=>b.start-a.start)){
+            const end=p.piano.sustain?(next.get(n.pitch)??16):n.start+n.ticks;
+            events.push({time:base+n.start,track:'piano',stroke:'P',pitch:n.pitch,
+              velocity:n.velocity,level:p.piano.volume,length:end-n.start});
+            next.set(n.pitch,n.start);
+          }
+        }
+      }
       if(d.chords)append(rhythm,'backing',true,guitar);
       if(d.bass&&p.bass)append(p.bass.melody,'bassline',true,'bass');
       if(d.melody)append(p.melody,'lead',true,guitar);
@@ -272,7 +320,7 @@ const Music = (() => {
       append(main,'main');
       if(!isChords && (bass?p.bass.backing:p.backing))append(rhythm,'backing',true,guitar);
     }
-    if(d&&(kit||d.enabled))Drums.append(d,total,events);
+    if(p.drums&&((kit&&!keys)||p.drums.enabled))Drums.append(p.drums,total,events);
     events.sort((a,b)=>a.time-b.time);
     return {events,offsets,total,main};
   }
@@ -316,6 +364,7 @@ const Music = (() => {
         m.frets.length===6 && m.frets.every(f=>inRange(f,-1,22)))) throw Error(translate('Некорректный файл проекта'));
     for(const k in p) p[k]=data[k];
     p.sequence=data.sequence.map(parseCard);
+    p.piano=data.piano==null?null:parsePiano(data.piano);
     p.drums=data.drums==null?null:Drums.parse(data.drums);
     p.bass=null;
     if(data.bass!=null || data.guitar==='bass'){
@@ -336,5 +385,5 @@ const Music = (() => {
     p.melody=p.melody.map(({ticks,frets})=>({ticks,frets}));
     return p;
   }
-  return {tuning,tunings,pitchAt,grooves,phrase,newBass,bassFromChords,changeStrings,names,russian,note,silence,fretsFor,common,types,chords,patterns,getPattern,patternError,nextId,uniqueName,portable,mergeLibrary,defaultProject,bars,strum,size,score,attack,parse};
+  return {newPiano,parsePiano,pianoFromChords,tuning,tunings,pitchAt,grooves,phrase,newBass,bassFromChords,changeStrings,names,russian,note,silence,fretsFor,common,types,chords,patterns,getPattern,patternError,nextId,uniqueName,portable,mergeLibrary,defaultProject,bars,strum,size,score,attack,parse};
 })();

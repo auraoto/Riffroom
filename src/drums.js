@@ -24,7 +24,7 @@ const Drums=(()=>{
   }
   function create(){
     return {kit:0,bars:[preset(0)],swing:0,volume:80,levels:notes.map(()=>85),
-      muted:notes.map(()=>false),solo:-1,chords:false,bass:false,melody:false,enabled:false};
+      muted:notes.map(()=>false),solo:-1,piano:false,chords:false,bass:false,melody:false,enabled:false};
   }
   function parse(d){
     const range=(x,max,min=0)=>Number.isInteger(x)&&x>=min&&x<=max;
@@ -35,7 +35,7 @@ const Drums=(()=>{
        !Array.isArray(d.bars)||!range(d.bars.length,128,1)||!d.bars.every(bar=>lanes(bar)&&
         bar.every(row=>Array.isArray(row)&&row.length===16&&row.every(v=>range(v,3)))&&
         bar[2].every((v,s)=>!v||!bar[3][s])))throw Error('Invalid drum track');
-    return Object.fromEntries(Object.keys(create()).map(key=>[key,d[key]]));
+    return Object.fromEntries(Object.keys(create()).map(key=>[key,key==="piano"?d.piano===true:d[key]]));
   }
   function hit(d,row,level,time=0,alt=false,live=false){
     const velocity=Math.round([0,47,94,124][level]*d.levels[row]/85*d.volume/85);

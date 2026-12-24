@@ -1,5 +1,5 @@
 'use strict';
-(()=>{
+(async()=>{
   const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
   for(const node of $$('[data-icon]')) node.innerHTML=icon(node.dataset.icon,node.dataset.size||20);
   const {chords,names}=Music;
@@ -25,9 +25,10 @@
   let loopEnabled=false;
   const history=[],future=[];
   $('#language').value=lang;
-  $('#language').onchange=e=>{
+  $('#language').onchange=async e=>{
     try {
-      localStorage.setItem(storage,JSON.stringify({project:p,mode,loopEnabled}));
+      await pending;
+      if(saveFailed)throw Error();
       localStorage.setItem('riffroom.language',e.target.value);
       location.reload();
     }catch{e.target.value=lang;toast(local('Enable local storage to switch languages.','Разрешите локальное сохранение для смены языка.'))}
@@ -37,19 +38,32 @@
   const low=()=>tuning()[0],high=()=>tuning().at(-1)+22;
   const minOct=()=>Math.floor(low()/12)-1,maxOct=()=>Math.floor(high()/12)-1;
   function openMode(value){
-    mode=value==='drums'&&p.drums?'drums':['tabs','notes'].includes(value)?value:isBass()?'groove':value==='chords'||p.sequence.length?'chords':'notes';
+    mode=value==='piano'&&p.piano?'piano':value==='drums'&&p.drums?'drums':['tabs','notes'].includes(value)?value:isBass()?'groove':value==='chords'||p.sequence.length?'chords':'notes';
     octave=isBass()?1:4;tabString=strings()-1;
   }
   const player=createPlayer(()=>p,()=>mode,display,status,toast);
+  let library=null,pending=Promise.resolve(),saveFailed=false;
+  const state=()=>({project:p,mode,loopEnabled});
+  let legacy=null;
   try{
-    const old=JSON.parse(localStorage.getItem(storage));
-    if(old) {
-      p=Music.parse(old.project);
-      loopEnabled=old.loopEnabled===true;
-      openMode(old.mode);
+    legacy=JSON.parse(localStorage.getItem(storage));
+    if(legacy){
+      p=Music.parse(legacy.project);
+      loopEnabled=legacy.loopEnabled===true;
+      openMode(legacy.mode);
     }
-  }catch{}
-  const list=()=>mode==='drums'?p.drums.bars:mode==='chords'?p.sequence:line();
+  }catch{legacy=null}
+  try{
+    library=await openProjects(state(),window.riffroomExamples);
+    p=library.start.project;loopEnabled=library.start.loopEnabled;
+    openMode(library.start.mode);
+    if(legacy)try{localStorage.removeItem(storage)}catch{}
+  }catch(err){
+    console.error(err);
+    saveFailed=true;
+    toast(local('Project library unavailable. Export your work as JSON.','Библиотека недоступна. Экспортируйте проект в JSON.'));
+  }
+  const list=()=>mode==='piano'?p.piano.bars:mode==='drums'?p.drums.bars:mode==='chords'?p.sequence:line();
   const ticks=()=>Number($('#duration').value);
   const maxItems=()=>mode==='chords'?256:1024;
   const span=s=>s.map((v,i)=>v>=0?i:-1).filter(v=>v>=0);
@@ -69,9 +83,16 @@
     const el=$('#toast');el.textContent=msg;el.hidden=false;
     toastTimer=setTimeout(()=>el.hidden=true,3200);
   }
-  function save() {
-    try{localStorage.setItem(storage,JSON.stringify({project:p,mode,loopEnabled}))}
-    catch{$('#saved').hidden=true}
+  function save(){
+    if(!library)return;
+    const data=structuredClone(state());
+    pending=pending.then(()=>library.save(data)).then(()=>{
+      saveFailed=false;updateSaved();
+    }).catch(err=>{
+      console.error(err);
+      if(!saveFailed)toast(local('Could not save. Export your project as JSON.','Не удалось сохранить. Экспортируйте проект в JSON.'));
+      saveFailed=true;updateSaved();
+    });
   }
   function snapshot() {return {project:structuredClone(p),mode,selected,tabString,tabIndex,octave}}
   function remember(){
@@ -82,7 +103,7 @@
   function change(fn,scroll=true) {
     player.stop();remember();
     fn();
-    if(isBass()&&mode!=='drums'){
+    if(isBass()&&mode!=='drums'&&mode!=='piano'){
       const n=Math.ceil(line().length/8);
       p.bass.roots=Array.from({length:n},(_,i)=>p.bass.roots[i]??28);
     }
@@ -216,15 +237,19 @@
     tabIndex=Math.min(tabIndex,1023);
     tabString=Math.min(tabString,strings()-1);
     octave=Math.min(maxOct(),Math.max(minOct(),octave));
-    const drums=mode==='drums';
+    const drums=mode==='drums',keys=mode==='piano';
+    document.body.classList.toggle('pianist',keys);
+    for(const node of [$('#pianoKeys'),$('#pianoMix'),$('#roll')])node.hidden=!keys;
+    pressed($('#pianoMode'),keys);
+    pianoUI.reset();
     document.body.classList.toggle('drumming',drums);
     for(const node of [$('#pads'),$('#drumMix'),$('#drumEditor')])node.hidden=!drums;
-    for(const node of [$('#neck'),$('.topline'),palette,$('#names').parentElement])node.hidden=drums;
+    for(const node of [$('#neck'),$('.topline'),palette,$('#names').parentElement])node.hidden=drums||keys;
     $('#recordDrums').hidden=!drums;
     $('#drumToggle').hidden=drums||!p.drums;
     $('#withDrums').checked=!!p.drums?.enabled;
     pressed($('#drumMode'),drums);
-    $('#bassSettings').hidden=drums||!isBass();
+    $('#bassSettings').hidden=drums||keys||!isBass();
     for(const btn of $$('[data-count]'))pressed(btn,+btn.dataset.count===strings());
     $('#bassBacking').checked=!!p.bass?.backing;
     $('[data-mode=groove]').hidden=!isBass();
@@ -233,9 +258,9 @@
     $('#bassGenerate').hidden=mode!=='groove';
     $('.melody-tools .switch').hidden=isBass();
     $('#title span').textContent=p.title;
-    document.title=p.title+' — Riffroom';
-    for(const btn of $$('[data-guitar]')) pressed(btn,!drums&&btn.dataset.guitar===p.guitar);
-    $('.drive').hidden=drums||p.guitar!=='electric';
+    document.title=p.title+' — Riffroom 1.2';
+    for(const btn of $$('[data-guitar]')) pressed(btn,!drums&&!keys&&btn.dataset.guitar===p.guitar);
+    $('.drive').hidden=drums||keys||p.guitar!=='electric';
     levels();
     for(const btn of $$('[data-mode]')) pressed(btn,btn.dataset.mode===mode);
     $('.rhythm').hidden=mode!=='chords';
@@ -248,10 +273,10 @@
     $('#bpm').value=p.bpm;
     if(mode==='tabs' && line()[tabIndex])$('#duration').value=line()[tabIndex].ticks;
     totalTime();
-    if(drums){
+    if(drums||keys){
       $('#undo').disabled=!history.length;$('#redo').disabled=!future.length;
       $('#clear').disabled=false;
-      drumUI.render();if(scroll)scrollToCell();return;
+      if(keys)pianoUI.render();else drumUI.render();if(scroll)scrollToCell();return;
     }
     renderPalette();
     renderTimeline();
@@ -271,6 +296,7 @@
     $('#strokes').title=directions+(pattern.split?tr(' · | — смена аккорда'):'');
   }
   function status(playing,preview) {
+    if(!playing&&mode==='piano')pianoUI.arm(false);
     if(!playing&&mode==='drums')drumUI.arm(false);
     const pause=playing&&!preview;
     if(dialog.open && $('#divideChord')?.checked)$('#listen').innerHTML=icon(preview?'stop':'volume');
@@ -286,6 +312,7 @@
       $('#time').textContent=timeStr(t*15/p.bpm);
       fill($('#seek'),score?.total?t*1000/score.total:0);
     }
+    if(mode==='piano')return pianoUI.display(t,score);
     if(mode==='drums')return drumUI.display(t,score);
     if(!score){
       if(playIndex!==-1) {
@@ -526,6 +553,7 @@
     if(d.drop!==undefined)remove(tabIndex);
   };
   timeline.onclick=e=>{
+    if(mode==='piano')return pianoUI.click(e);
     if(mode==='drums')return drumUI.click(e);
     if(mode==='groove')return bassUI.editTimeline(e);
     if(e.target.closest('.add'))return mode==='chords'?pickChord():pickNote();
@@ -587,6 +615,14 @@
     palette.scrollLeft=0;timeline.scrollLeft=0;
     save();render(true);
   };
+  const pianoUI=pianoEditor({project:()=>p,selection:()=>selected,select:i=>selected=i,
+    player,remember,change,save,toast,pressed,scrollToCell});
+  $('#pianoMode').onclick=()=>{
+    if(mode==='piano')return;
+    player.stop();p.piano??=Music.newPiano();
+    mode='piano';selected=0;timeline.scrollLeft=0;
+    save();render();
+  };
   const drumUI=drumEditor({project:()=>p,selection:()=>selected,select:i=>selected=i,
     player,remember,change,save,toast,fill,pressed,scrollToCell});
   $('#drumMode').onclick=()=>{
@@ -598,7 +634,7 @@
   };
   $('#withDrums').onchange=e=>change(()=>p.drums.enabled=e.target.checked,false);
   for(const btn of $$('[data-guitar]'))btn.onclick=()=>{
-    if(mode==='drums'){
+    if(mode==='drums'||mode==='piano'){
       player.stop();selected=tabIndex=0;
       openMode(isBass()?'groove':'chords');
       if(p.guitar===btn.dataset.guitar){save();render(true);return}
@@ -632,7 +668,7 @@
   $('#undo').onclick=()=>restore(history,future);
   $('#redo').onclick=()=>restore(future,history);
   $('#clear').onclick=()=>change(()=>{
-    if(mode==='drums')p.drums.bars=[Drums.empty()];else list().length=0;
+    if(mode==='piano')p.piano.bars=[[]];else if(mode==='drums')p.drums.bars=[Drums.empty()];else list().length=0;
     tabIndex=selected=0;if(mode==='chords')p.backing=false;
   });
   $('#names').onchange=()=>neck(shown,false);
@@ -679,20 +715,158 @@
       dialog.close();change(()=>{p.title=input.value.trim();p.untitled=false},false);
     };
   };
-  $('#open').onclick=()=>$('#file').click();
-  $('#file').onchange=async e=>{
-    const f=e.target.files[0];e.target.value='';
-    if(!f)return;
+  const projectLabel=local('Projects','Проекты'),deleteLabel=local('Delete current project','Удалить текущий проект');
+  $('#open span').textContent=projectLabel;
+  for(const [id,title] of [['open',projectLabel],['deleteProject',deleteLabel]]){
+    const button=$('#'+id);button.title=title;button.setAttribute('aria-label',title);
+  }
+  function updateSaved(){
+    $('#saved').hidden=saveFailed||!library?.current;
+    $('#deleteProject').disabled=!library?.current;
+  }
+  updateSaved();
+  const projectName=item=>item.untitled?tr('Мой трек'):item.title;
+  const blank=()=>({...Music.defaultProject(),sequence:[],customPatterns:p.customPatterns});
+  function activate(data){
+    player.stop();
+    p=data.project;selected=tabIndex=0;
+    openMode(data.mode);
+    setRepeat(data.loopEnabled===true);
+    history.length=future.length=0;
+    timeline.scrollLeft=palette.scrollLeft=0;
+    saveFailed=false;updateSaved();render(true);
+  }
+  function projectError(text){
+    modal(local('Project library','Библиотека проектов'),'<p role="alert"></p>');
+    dialog.querySelector('p').textContent=text;
+  }
+  let changingProject=false;
+  async function manage(fn){
+    if(changingProject)return;
+    changingProject=true;
+    player.stop();
+    document.querySelector('main').inert=document.querySelector('header').inert=true;
     try{
-      if(f.size>1000000)throw Error();
-      const raw=JSON.parse(await f.text());
-      const data=Music.parse(raw);
-      change(()=>{
-        p=Music.mergeLibrary(data,p.customPatterns);selected=tabIndex=0;
-        openMode(raw.mode);
+      await pending;
+      if(!library||saveFailed){
+        projectError(local('Saving is unavailable. Export the current project as JSON before reloading.','Сохранение недоступно. Перед перезагрузкой экспортируйте текущий проект в JSON.'));
+        return;
+      }
+      await fn();
+    }catch(err){
+      console.error(err);
+      projectError(local('Could not update the library. Check free space and whether the project is open in another window.','Не удалось обновить библиотеку. Проверьте свободное место и не открыт ли проект в другом окне.'));
+    }finally{
+      changingProject=false;
+      document.querySelector('main').inert=document.querySelector('header').inert=false;
+    }
+  }
+  function nameProject(copy=false){
+    modal(copy?local('Duplicate project','Копия проекта'):local('New project','Новый проект'),
+      '<form><input type="text" maxlength="60" required>'+actions(copy?local('Save copy','Сохранить копию'):local('Create','Создать'),
+        '<button type="button" class="btn back">'+local('Cancel','Отмена')+'</button>')+'</form>');
+    const input=dialog.querySelector('input');
+    input.setAttribute('aria-label',tr('Название трека'));
+    input.value=copy?p.title.slice(0,51)+local(' — copy',' — копия'):tr('Мой трек');
+    input.select();
+    dialog.querySelector('.back').onclick=showProjects;
+    dialog.querySelector('form').onsubmit=e=>{
+      e.preventDefault();
+      const title=input.value.trim();
+      if(!title)return input.focus();
+      manage(async()=>{
+        const project=copy?structuredClone(p):blank();
+        project.title=title;project.untitled=false;
+        const data={project,mode:copy?mode:'chords',loopEnabled:copy&&loopEnabled};
+        await library.create(data);activate(data);dialog.close();
       });
-      toast(tr('Проект открыт'));
-    }catch{toast(tr('Не удалось открыть файл. Выберите проект Riffroom в формате JSON.'))}
+    };
+  }
+  function confirmDelete(item,fromList){
+    modal(local('Delete project?','Удалить проект?'),
+      '<p class="delete-warning"><b></b> '+local('will be deleted from this device. This cannot be undone. Exported files will stay intact.','будет удалён из библиотеки на этом устройстве. Отменить удаление нельзя. Экспортированные файлы сохранятся.')+'</p>'+
+      actions(tr('Удалить'),'<button id="cancelDelete" class="btn">'+local('Cancel','Отмена')+'</button>'));
+    dialog.querySelector('b').textContent='«'+projectName(item)+'»';
+    $('#cancelDelete').onclick=()=>fromList?showProjects():dialog.close();
+    $('#confirm').onclick=()=>manage(async()=>{
+      const active=library.current?.id===item.id;
+      await library.remove(item);
+      if(active)activate({project:blank(),mode:'chords'});
+      await drawProjects();
+    });
+  }
+  async function drawProjects(){
+    const items=await library.list();
+    const current=library.current?.id;
+    items.sort((a,b)=>Number(b.id===current)-Number(a.id===current));
+    const date=new Intl.DateTimeFormat(lang==='ru'?'ru-RU':'en-GB',{dateStyle:'medium',timeStyle:'short'});
+    modal(projectLabel,`<div id="projectLibrary">
+      <div class="project-actions">
+        <button class="btn dark" id="newProject">${icon('plus',17)}${local('New project','Новый проект')}</button>
+        <button class="btn" id="copyProject" ${current?'':'disabled'}>${icon('copy',16)}${local('Duplicate','Создать копию')}</button>
+        <button class="btn" id="importProject">${icon('file',16)}${local('Import JSON','Импорт JSON')}</button>
+      </div>
+      <input type="text" id="projectSearch" placeholder="${local('Search by name','Поиск по названию')}" aria-label="${local('Search projects','Поиск проектов')}">
+      <div id="projectRows"></div><p id="noProjects" hidden></p>
+      <small>${local('On this device','На этом устройстве')} · ${items.length}</small></div>`);
+    $('#newProject').onclick=()=>nameProject();
+    $('#copyProject').onclick=()=>nameProject(true);
+    $('#importProject').onclick=()=>$('#file').click();
+    const list=$('#projectRows');
+    for(const item of items){
+      const active=current===item.id;
+      const row=document.createElement('div');
+      row.className='project-row';
+      const instrument=['drums','piano'].includes(item.mode)?item.mode:item.guitar;
+      row.innerHTML=`<button class="project-entry" aria-current="${active}">
+        <i>${icon(instrument,22)}</i><span><b></b><small></small></span>
+        ${active?`<em>${local('Current','Текущий')}</em>`:icon('right',16)}</button>
+        <button class="icon delete-entry">${icon('trash',17)}</button>`;
+      row.querySelector('b').textContent=projectName(item);
+      row.querySelector('small').textContent=item.bpm+' BPM · '+date.format(item.modified);
+      row.querySelector('.project-entry').onclick=()=>manage(async()=>{
+        if(!active)activate(await library.load(item.id));
+        dialog.close();
+      });
+      const remove=row.querySelector('.delete-entry');
+      remove.title=tr('Удалить')+' · '+projectName(item);
+      remove.setAttribute('aria-label',remove.title);
+      remove.onclick=()=>confirmDelete(item,true);
+      list.append(row);
+    }
+    const search=$('#projectSearch');
+    search.hidden=!items.length;
+    search.oninput=()=>{
+      const q=search.value.trim().toLowerCase();
+      for(const row of list.children)row.hidden=!row.querySelector('b').textContent.toLowerCase().includes(q);
+      $('#noProjects').hidden=!!list.querySelector('.project-row:not([hidden])');
+      $('#noProjects').textContent=items.length?local('No matches','Ничего не найдено'):local('No projects yet. Create one or import JSON.','Пока нет проектов. Создайте новый или импортируйте JSON.');
+    };
+    search.oninput();
+  }
+  function showProjects(){return manage(drawProjects)}
+  $('#open').onclick=showProjects;
+  $('#deleteProject').onclick=()=>manage(()=>confirmDelete(library.current,false));
+  $('#file').onchange=e=>{
+    const files=[...e.target.files];e.target.value='';
+    if(!files.length)return;
+    manage(async()=>{
+      const batch=[];
+      let patterns=p.customPatterns;
+      for(const f of files){
+        try{
+          if(f.size>3000000)throw Error();
+          const raw=JSON.parse(await f.text());
+          const project=Music.mergeLibrary(Music.parse(raw),patterns);
+          patterns=project.customPatterns;
+          batch.push({project,mode:raw.mode,loopEnabled:raw.loopEnabled===true});
+        }catch{return projectError(f.name+' — '+tr('Не удалось открыть файл. Выберите проект Riffroom в формате JSON.'))}
+      }
+      await library.create(...batch);
+      activate(batch.at(-1));
+      if(batch.length>1)await drawProjects();
+      else {dialog.close();toast(tr('Проект открыт'))}
+    });
   };
   function download(blob,name,ext){
     const link=document.createElement('a');
@@ -703,12 +877,14 @@
   }
   $('#export').onclick=()=>{
     const score=Music.score(p,mode);
-    const parts=mode==='drums'?[local('drums','ударные'),p.drums.chords&&p.sequence.length&&tr('Аккорды'),
-      p.drums.bass&&p.bass?.melody.length&&tr('Бас'),p.drums.melody&&p.melody.length&&tr('мелодия')].filter(Boolean).join(' + '):null;
+    const mix=mode==='piano'?p.piano:p.drums;
+    const parts=['drums','piano'].includes(mode)?[(mode==='drums'||p.drums?.enabled)&&local('drums','ударные'),
+      (mode==='piano'||mix.piano&&p.piano?.bars.some(b=>b.length))&&local('piano','пианино'),
+      mix.chords&&p.sequence.length&&tr('Аккорды'),mix.bass&&p.bass?.melody.length&&tr('Бас'),mix.melody&&p.melody.length&&tr('мелодия')].filter(Boolean).join(' + '):null;
     modal(tr('Экспорт'),'<div class="menu"><button id="json">'+icon('file')+`${tr('Проект Riffroom (.json)')}</button><button id="wav" `+(!score.total?'disabled':'')+'>'+icon('wave')+`${tr('Запись трека (.wav)')}</button><button id="midi" `+(!score.total?'disabled':'')+'>'+icon('note')+`${tr('MIDI-файл (.mid)')}</button></div>`+
       `<p>${tr('Проект содержит все дорожки и настройки. В WAV и MIDI попадёт')} `+(parts||(isBass()?(p.bass.backing&&p.sequence.length?tr('басовая партия с гитарой'):tr('басовая партия')):mode==='chords'?tr('последовательность аккордов'):p.backing&&p.sequence.length?tr('мелодия с аккордами'):tr('мелодия'))+(p.drums?.enabled?local(' + drums',' + ударные'):''))+` ${tr('без метронома и повтора.')}</p><p>${tr('MIDI сохраняет ноты и темп. Сопровождение записывается на отдельную дорожку. Тембр зависит от MIDI-плеера.')}</p>`);
     $('#json').onclick=()=>{
-      download(new Blob([JSON.stringify({...Music.portable(p),mode},null,2)],{type:'application/json'}),p.title,'json');
+      download(new Blob([JSON.stringify({...Music.portable(p),mode,loopEnabled},null,2)],{type:'application/json'}),p.title,'json');
       dialog.close();
     };
     $('#midi').onclick=()=>{
@@ -732,9 +908,10 @@
     };
   };
   $('#help').onclick=()=>modal(tr('Как играть'),`
+    <p><b>${local('Piano.','Пианино.')}</b> ${local('Play with the mouse or A W S E D F T G Y H U J K. Z and X shift octaves. Click the grid to add or remove a note, drag right to set length. Record snaps live playing to sixteenths. Sustain holds notes to the bar line.','Играйте мышью или клавишами A W S E D F T G Y H U J K. Z и X меняют октаву. Клик по сетке добавляет или удаляет ноту, протяжка вправо задаёт длину. Запись округляет нажатия до шестнадцатых. Сустейн держит ноты до конца такта.')}</p>
     <p><b>${local('Drums.','Ударные.')}</b> ${local('Play the pads with A S D F G H J K. Pick a strength and click or drag across steps. Click again to erase. Right-click or Shift-click for an accent. M mutes a lane, S isolates it. A closed hi-hat cuts off an open one. Swing delays every second sixteenth note.','Играйте клавишами A S D F G H J K. Выберите силу удара и нажимайте или ведите по ячейкам. Повторный клик стирает удар, правая кнопка или Shift ставит акцент. M выключает дорожку, S оставляет её соло. Закрытый хэт глушит открытый. Свинг задерживает каждую вторую шестнадцатую.')}</p>
     <p><b>${local('Record pads.','Запись с пэдов.')}</b> ${local('Enable Loop, then select Record pads and play along. Hits snap to the nearest grid step. Stop recording to continue listening, or press Stop to finish.','Включите повтор, нажмите «Запись с пэдов» и сыграйте ритм. Удары попадают на ближайший шаг сетки. Завершите запись, чтобы продолжить слушать, или нажмите «Стоп».')}</p>
-    <p><b>${local('Arrangement.','Партия.')}</b> ${local('Choose a groove for the current bar. Duplicate a bar, add a blank one or drag bars to reorder them. Enable Chords, Bass or Melody to build a mix. The longest part sets the length and shorter parts repeat. In guitar or bass mode select With drums to add the drum sequence.','Выберите ритм для такта. Копируйте такты, добавляйте пустые и перетаскивайте их. Подключайте аккорды, бас и мелодию. Длина определяется самой длинной партией, короткие повторяются. Для игры с ударными на гитаре или басу включите «С ударными».')}</p>
+    <p><b>${local('Arrangement.','Партия.')}</b> ${local('Choose a groove for the current bar. Duplicate a bar, add a blank one or drag bars to reorder them. Enable Chords, Bass, Piano or Melody to build a mix. The longest part sets the length and shorter parts repeat. In guitar or bass mode select With drums to add the drum sequence.','Выберите ритм для такта. Копируйте такты, добавляйте пустые и перетаскивайте их. Подключайте аккорды, бас, пианино и мелодию. Длина определяется самой длинной партией, короткие повторяются. Для игры с ударными на гитаре или басу включите «С ударными».')}</p>
     <p><b>${tr('Гриф.')}</b> ${tr('Нажмите на струну или проведите по струнам. Слева от порожка звучат открытые струны. Стрелки под грифом переключают лады до 22-го. Строй гитары от толстой струны к тонкой — E A D G B E, баса — E A D G или B E A D G.')}</p>
     <p><b>${tr('Бас-линия.')}</b> ${tr('Выберите тонику и ритм. Нажмите на ячейку, чтобы поставить ноту, или повторно для паузы. «+ Фраза» копирует восемь шагов в конец партии. Выберите другую тонику для копии, чтобы перенести всю фразу. В «Нотах» и «Табах» можно уточнить высоту и длительность каждого шага. Смена ритма заменяет восемь шагов.')}</p>
     <p><b>${tr('С гитарой.')}</b> ${tr('«По аккордам» создаёт бас по текущей последовательности гитары. Для каждой смены аккорда берётся его основная нота. Переключатель «С гитарой» добавляет сопровождение последней выбранной гитары. Длина трека в этом режиме задаётся басовой партией.')}</p>
@@ -751,6 +928,7 @@
 
   let numberEntry=null;
   document.addEventListener('keydown',e=>{
+    if(changingProject)return;
     if(dialog.open && dialog.querySelector('.frets') && (/^\d$/.test(e.key)||e.key==='Backspace'||e.key==='Delete'))dialog.close();
     if(dialog.open || e.target.matches('input:not([type=range]),select,textarea'))return;
     if(e.ctrlKey||e.metaKey) {
@@ -760,6 +938,7 @@
       }
       return;
     }
+    if(mode==='piano'&&!e.altKey&&pianoUI.key(e))return;
     if(mode==='drums' && !e.altKey && e.code.startsWith('Key')){
       const row=Drums.keys.indexOf(e.code.slice(3));
       if(row>=0){e.preventDefault();if(!e.repeat)drumUI.strike(row,e.shiftKey?3:undefined);return}
@@ -824,7 +1003,7 @@
     function summary(){
       return {title:p.title,view:mode,guitar:p.guitar,drive:p.drive,bpm:p.bpm,volume:p.volume,pattern:p.pattern,
         chords:p.sequence.map(c=>typeof c==='string'?c:c.first+'|'+c.second),melodySteps:p.melody.length,
-        bassSteps:p.bass?.melody.length??0,drumBars:p.drums?.bars.length??0,
+        pianoBars:p.piano?.bars.length??0,bassSteps:p.bass?.melody.length??0,drumBars:p.drums?.bars.length??0,
         durationTicks:Music.score(p,mode).total,playing:player.playing,loop:loopEnabled};
     }
     async function run(name,args){
@@ -833,10 +1012,10 @@
         const s=args.section;
         if(s==='all')return {...summary(),project:Music.portable(p)};
         if(s==='chords')return {sequence:p.sequence,pattern:p.pattern,patterns:Music.patterns,customPatterns:Music.portable(p).customPatterns};
-        if(['bass','drums','melody'].includes(s))return {[s]:p[s]};
+        if(['bass','drums','melody','piano'].includes(s))return {[s]:p[s]};
         return {...summary(),patterns:Object.keys(Music.patterns),customPatterns:Object.keys(Music.portable(p).customPatterns)};
       }
-      if(dialog.open && !$('#allowMcp'))throw Error('Close the editor dialog first');
+      if(changingProject||dialog.open && !$('#allowMcp'))throw Error('Close the editor dialog first');
       if(name==='play'){
         if(!Music.score(p,mode).total)throw Error('Current view is empty');
         if(args.loop!==undefined){setRepeat(args.loop);save()}

@@ -1,10 +1,14 @@
-# Riffroom 1.1
+# Riffroom 1.2
 
 **English** · [Русский](README.ru.md)
 
-Riffroom is an offline music studio for acoustic guitar, electric guitar, bass and drums. Build a chord progression, add a melody, and export your arrangement as audio or MIDI.
+Riffroom is an offline music studio for acoustic guitar, electric guitar, bass, piano and drums. Build a chord progression, add a melody, and export your arrangement as audio or MIDI.
 
-**New in 1.1** — Use Codex or another assistant over the Model Context Protocol (MCP) to arrange tracks, edit individual parts and control playback in Riffroom.
+**New in 1.2** — [Piano](#piano) adds live playing, keyboard recording and a piano roll. Mix the part with other instruments, save it in the project and export to WAV or MIDI.
+
+![Piano in dark mode with bass and drums on bar two](screenshots/piano-en.png)
+
+**AI control since 1.1** — Use Codex or another assistant over the Model Context Protocol (MCP) to arrange tracks, edit individual parts and control playback in Riffroom.
 
 ## Run on Windows x64
 
@@ -56,11 +60,13 @@ Access is off by default. While enabled, local software running the same EXE can
 
 ## Play your first track
 
-1. Create a chord progression or, if the demos are included, choose **Open** and load **Band demo.json** for a four-bar arrangement. **Band demo.wav** is its audio preview. **Пример.json** is a guitar study.
+1. Create a chord progression or, if the demos are included, choose **Projects → After Hours** for a four-bar arrangement. **Band demo.wav** is its audio preview. **Пример.json** is a guitar study.
 2. Press **Space** to play or pause, **Esc** to stop and **L** to toggle looping. Adjust the BPM or turn on the metronome to practise.
-3. Click the track title to rename it. Use **Ctrl + Z** to undo and **Ctrl + Y** to redo. Export the current project before opening a different one if you want to keep both.
+3. Click the track title to rename it. Use **Ctrl + Z** to undo and **Ctrl + Y** to redo.
 
 ## Guitar
+
+![Acoustic guitar and chord editor](screenshots/guitar-en.png)
 
 Choose **Acoustic** or **Electric**. On electric guitar, raise **Distortion** from 0% for a heavier sound. Click or drag across the fretboard. Play open strings to the left of the nut. Arrows reveal frets up to 22. Standard tuning runs from low E to high E (E A D G B E).
 
@@ -91,7 +97,26 @@ Choose a root and groove in **Bassline**. Click a root, fifth or octave to place
 
 Use **From chords** to build a bassline that follows guitar changes, including split bars. This replaces the bassline and enables **With guitar**. You can edit the result freely. Regenerate it to follow later chord changes. Accompaniment uses the last guitar with a clean sound and repeats to the end of the bassline.
 
+## Piano
+
+Choose **Piano** between Bass and Drums. To get started, open a project with chords and click **From chords**. This copies the harmony, including changes within split bars. The original guitar part stays intact. Repeat the import after editing the chords to update the piano part.
+
+| Action | How |
+| --- | --- |
+| Play | Click the on-screen keys or use **A W S E D F T G Y H U J K**. Hold several keys for chords. **Z** and **X** shift the keyboard across A0–C8. |
+| Record | Add bars, choose a note length and press **Record**. Each onset snaps to the nearest sixteenth. Turn on **Loop** to layer notes over multiple passes. |
+| Edit | Click the grid to add or remove a note. Drag right to set its length. **Alt + drag** moves a note. Stack notes vertically to play them together. |
+| Shape dynamics | Set **Velocity** for new notes. **Shift + click** applies it to an existing note. Hold **Shift** while playing for an accent. |
+| Sustain | During playback, **Sustain** holds a note until the next strike on that key or the end of the bar. When playing live, switch it off to release the pedal. |
+| Mix | Select backing parts at the top and **With drums** below. In Drums, enable **Piano**. Piano has its own level and MIDI track. |
+
+Duplicate, delete or drag bars to arrange the part. Limits are 128 bars, 128 notes per bar and 4,096 notes per part. Each note ends within its bar.
+
+Try asking your MCP client “Copy my current guitar chords to piano and open the piano roll.” The `arrange` tool accepts `piano.fromChords`, `piano.bars`, `view: "piano"` and `drums.piano`. Read the part with `get_project` and `section: "piano"`.
+
 ## Drums
+
+![Drum editor and mixer with piano enabled](screenshots/drums-en.png)
 
 Choose an acoustic or electronic kit. Play the pads with the mouse or **A S D F G H J K** for kick, snare, closed hat, open hat, high tom, floor tom, ride and crash.
 
@@ -99,15 +124,21 @@ Choose an acoustic or electronic kit. Play the pads with the mouse or **A S D F 
 2. Enable **Loop**, click **Record pads** and play along. Hits snap to the nearest step. End recording to keep listening or stop playback. Swing delays every second sixteenth note.
 3. Set individual levels in the mixer. **M** mutes a lane and **S** isolates it. Adjust **Drum level** for the whole kit.
 4. Duplicate, add or drag bars to arrange up to 128 bars. **Clear bar** empties one bar. **Clear** resets the drum sequence.
-5. Enable **Chords**, **Bass** or **Melody** after creating those parts. Shorter parts repeat to the length of the longest part, rounded up to a whole bar. In guitar or bass mode, enable **With drums** to add the drum sequence.
+5. Enable **Chords**, **Bass**, **Melody** or **Piano** after creating those parts. Shorter parts repeat to the length of the longest part, rounded up to a whole bar. In guitar or bass mode, enable **With drums** to add the drum sequence.
 
 ## Save and export
 
-The app saves the latest project and loop setting locally. The Windows profile is in `%LOCALAPPDATA%\Riffroom\Profile`. Use **Export** for a permanent copy.
+**Projects** opens the local library. Search by name, click a row to load it, or use **New project** and **Duplicate**. Riffroom keeps the previous autosave and saves each project separately, including the loop setting. The current project appears first.
+
+![Project library](screenshots/projects-en.png)
+
+Use **Projects → Import JSON** to add one or more files as independent copies. The trash button beside the title deletes the current project after confirmation. The same button in a row deletes that entry. Deleting a project cannot be undone and leaves exported files untouched.
+
+The library is local to this app or browser profile. The Windows profile is in `%LOCALAPPDATA%\Riffroom\Profile`. Use **Export** for a permanent copy.
 
 | Format | Contents |
 | --- | --- |
-| JSON | All parts, selected patterns and settings. Use Open to resume editing. |
+| JSON | All parts, selected patterns and settings. Use Projects → Import JSON to add a copy. |
 | WAV | One pass of the current mix, including effects and volume, without metronome or looping. Mono PCM, 44.1 kHz, 16 bit. |
 | MIDI | Standard MIDI File 1 with tempo, pitch, timing and dynamics. Parts use separate tracks. Drums use channel 10. The sound depends on the receiving synthesizer. |
 
@@ -125,6 +156,8 @@ node tools/build.mjs
 The Windows script rebuilds the HTML, embeds the loader and writes `Riffroom-win-x64` and `Riffroom-win-x64.zip`.
 
 ## Credits
+
+- [VSCO Community Edition upright piano](https://github.com/sgossner/VSCO-2-CE/tree/master/Keys/Upright%20Piano) by Simon Dalzell (Ivy Audio) and Versilian Studios, CC0. Two dynamics were trimmed, normalized and converted to mono MP3.
 
 - The Windows MCP adapter uses [JSON for Modern C++](https://github.com/nlohmann/json) 3.12.0 by Niels Lohmann (MIT). See `JSON-LICENSE.txt`.
 

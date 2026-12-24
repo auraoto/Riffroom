@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f7f7f5">
-  <title>Riffroom 1.1</title>
+  <title>Riffroom 1.2</title>
   <script>
     (() => {
       let theme;
@@ -24,6 +24,7 @@
   <script defer src="assets/strings.js"></script>
   <script defer src="assets/bass.js"></script>
   <script defer src="assets/drums.js"></script>
+  <script defer src="assets/piano.js"></script>
   <script defer src="src/sound.js"></script>
   <script defer src="src/neck.js"></script>
   <script defer src="src/player.js"></script>
@@ -31,6 +32,8 @@
   <script defer src="src/bass.js"></script>
   <script defer src="src/drum-editor.js"></script>
   <script defer src="src/mcp.js"></script>
+  <script defer src="src/piano.js"></script>
+  <script defer src="src/projects.js"></script>
   <script defer src="src/app.js"></script>
 </head>
 <body style="visibility:hidden">
@@ -39,6 +42,7 @@
       <h1><img src="assets/pick.svg" width="38" height="38" alt="">Riffroom</h1>
       <i class="divider"></i>
       <button id="title" title="Переименовать трек"><span>Мой трек</span><i data-icon="pen" data-size="15"></i></button>
+      <button id="deleteProject" class="icon" data-icon="trash" data-size="17" disabled></button>
       <span id="saved" title="Сохранено на этом устройстве" data-icon="cloud"></span>
       <div class="spacer"></div>
       <button id="mcp" hidden><i></i>MCP</button>
@@ -47,7 +51,7 @@
       <button id="help" class="icon" title="Как играть" aria-label="Как играть" data-icon="help" data-size="21"></button>
       <i class="divider"></i>
       <button id="open" class="btn" title="Открыть проект" aria-label="Открыть проект"><i data-icon="folder"></i><span>Открыть</span></button>
-      <input id="file" type="file" accept=".json,application/json" hidden>
+      <input id="file" type="file" multiple accept=".json,application/json" hidden>
       <button id="export" class="btn dark" aria-label="Экспорт"><i data-icon="export" data-size="18"></i><span>Экспорт</span><i data-icon="down" data-size="15"></i></button>
     </div>
   </header>
@@ -58,8 +62,10 @@
           <button data-guitar="acoustic"><i data-icon="acoustic" data-size="22"></i>Акустика</button>
           <button data-guitar="electric"><i data-icon="electric" data-size="22"></i>Электро</button>
           <button data-guitar="bass" aria-label="Бас-гитара"><i data-icon="bass" data-size="22"></i>Бас</button>
+          <button id="pianoMode"><i data-icon="piano" data-size="21"></i><span></span></button>
           <button id="drumMode"><i data-icon="drums" data-size="21"></i><span></span></button>
         </div>
+        <div id="pianoMix" hidden></div>
         <div id="drumMix" hidden></div>
         <div id="bassSettings" hidden>
           <div class="string-count" role="group" aria-label="Количество струн">
@@ -81,6 +87,7 @@
           <input type="range" min="0" max="100" id="volume" aria-label="Громкость">
         </div>
       </div>
+      <div id="pianoKeys" hidden></div>
       <div id="pads" hidden></div>
       <div id="neck">
         <div class="wood" aria-label="Интерактивный гриф гитары. Нажмите на струну, чтобы сыграть ноту">
@@ -94,6 +101,7 @@
       </div>
     </section>
     <section class="editor" aria-label="Редактор трека">
+      <div id="roll" hidden></div>
       <div id="drumEditor" hidden></div>
       <div class="topline">
         <div class="modes" role="group" aria-label="Способ ввода">

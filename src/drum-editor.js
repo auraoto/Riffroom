@@ -31,7 +31,7 @@ function drumEditor({project,selection,select,player,remember,change,save,toast,
   mix.innerHTML=`<select id="kitChoice" aria-label="${local('Drum kit','Установка')}">
     <option value="0">${local('Acoustic kit','Акустические')}</option>
     <option value="1">${local('Electronic kit','Электронные')}</option></select>
-    <div class="band">${[['chords',tr('Аккорды')],['bass',tr('Бас')],['melody',local('Melody','Мелодия')]].map(([key,title])=>
+    <div class="band">${[['chords',tr('Аккорды')],['bass',tr('Бас')],['melody',local('Melody','Мелодия')],['piano',local('Piano','Пианино')]].map(([key,title])=>
     `<button data-band="${key}">${title}</button>`).join('')}</div>`;
   const rim=Array.from({length:8},(_,i)=>`<i style="transform:rotate(${i*45}deg) translateY(-45%)"></i>`).join('');
   pads.innerHTML=Drums.names.map((_,r)=>`<button data-pad="${r}" style="--lane:${colors[r]}" class="pad ${[2,3,6,7].includes(r)?'brass':'skin'}">
@@ -236,7 +236,7 @@ function drumEditor({project,selection,select,player,remember,change,save,toast,
     const projectData=project();
     for(const btn of all('[data-band]')){
       const k=btn.dataset.band;
-      btn.disabled=!(k==='chords'?projectData.sequence.length:k==='bass'?projectData.bass?.melody.length:projectData.melody.length);
+      btn.disabled=!(k==='piano'?projectData.piano?.bars.some(b=>b.length):k==='chords'?projectData.sequence.length:k==='bass'?projectData.bass?.melody.length:projectData.melody.length);
       pressed(btn,!btn.disabled && d()[k]);
       btn.title=btn.disabled?local('Create this part first','Сначала создайте эту партию'):local('Play along','Играть вместе');
     }

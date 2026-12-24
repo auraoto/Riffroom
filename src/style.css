@@ -748,3 +748,196 @@ dialog:has(.beat-editor,.library){width:min(602px,94%);max-height:92dvh;--tile:#
 #mcpCommand{display:block;width:100%;resize:vertical;min-height:110px;border:1px solid var(--line);border-radius:8px;padding:9px 12px;font:12px/1.5 Consolas,monospace;background:var(--soft);color:var(--ink);overflow-wrap:anywhere}
 @media(max-width:890px){.bar:has(#mcp:not([hidden])) .divider{display:none}.bar:has(#mcp:not([hidden])){gap:5px}}
 @media(max-width:575px){.bar:has(#mcp:not([hidden])) h1{font-size:0;gap:0}#mcp{padding:0 6px}}
+
+/* Piano keyboard and 16-step roll */
+#pianoMix,.p-tools,.p-tools label,.p-foot{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+/* The roll takes the space left by the actual controls, including wrapped rows. */
+body.pianist,.pianist main,.pianist .editor,.pianist #roll{
+  display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)
+}
+body.pianist{height:100dvh}
+.pianist .editor{grid-template-rows:minmax(0,1fr) auto auto;margin-bottom:clamp(4px,1vh,12px)}
+.pianist #roll{grid-template-rows:auto minmax(0,1fr) auto}
+.pianist .controls{margin-block:16px 12px}
+#pianoKeys{padding:10px 12px 12px;background:linear-gradient(#363739,#191a1c);border-radius:14px;margin-bottom:15px;box-shadow:inset 0 1px 2px #ffffff38,0 3px 6px #0002}
+.ivories{position:relative;height:clamp(110px,16vh,165px);background:#222;border-top:4px solid #ae4126;user-select:none;touch-action:none}
+.ivories button{position:absolute;top:0;flex-direction:column;justify-content:end;font-size:12px;gap:5px;border-radius:0 0 5px 5px;touch-action:none}
+.ivory{height:100%;background:linear-gradient(#cccac5,#faf9f5 14%,#fff 85%,#f1efe9);color:#545452;border:1px solid #40403e;box-shadow:inset 0 -5px 0 #cccac5,inset 0 -6px 1px white;padding-bottom:11px}
+.ebony{height:61%;z-index:1;background:linear-gradient(100deg,#18191c,#393a3b 42%,#16171a);color:#dededd;padding-bottom:10px;border:1px solid #121212;box-shadow:inset 0 -6px 0 #101113,inset 0 -8px 0 #555,2px 4px 4px #0005}
+.ivories kbd{font:800 11px Manrope;opacity:.65}
+.ivories button:hover{filter:brightness(.93)}
+.ivories button:is(.held,.sounding){background:linear-gradient(#b74618,#ff8848);color:white;box-shadow:inset 0 -4px 0 #bb491b}
+.p-tools{padding:12px var(--pad);font-size:13px;gap:15px}
+.p-tools strong{min-width:65px;text-align:center}
+.p-tools label{gap:8px}
+.p-tools input{width:85px}
+.p-tools output{min-width:24px;color:var(--muted)}
+.p-tools select{font-size:13px}
+.p-tools .btn{border:1px solid var(--line);font-size:13px;height:35px}
+#pRec i{background:#e14943;width:10px;height:10px;border-radius:50%}
+#pRec[aria-pressed=true]{color:white;background:#d73a36}
+#pRec[aria-pressed=true] i{background:white;border-radius:2px}
+.p-scroll{margin:0 var(--pad);overflow-x:auto;overflow-y:hidden;container-type:size;border:1px solid var(--line);border-radius:9px;scrollbar-width:thin}
+.p-grid{position:relative;height:100%;min-width:510px;margin-left:48px;user-select:none}
+.ruler{display:grid;grid-template-columns:repeat(16,1fr);height:22px;font-size:11px;color:var(--muted);background:var(--soft)}
+.ruler span{padding-left:6px;border-left:1px solid var(--line)}
+.p-rows{height:calc(100% - 22px);margin-left:-48px}
+.p-row{height:calc(100% / var(--rows,25));border-top:1px solid var(--line)}
+.p-row.shade{background:var(--soft)}
+.p-row.root{background:color-mix(in srgb,var(--orange) 6%,transparent)}
+.p-row button{overflow:hidden;font-size:10px;line-height:1;width:48px;height:100%;color:var(--muted)}
+.p-row.root button,.p-row button:hover{color:var(--accent);font-weight:800}
+.p-notes{position:absolute;inset:22px 0 0;touch-action:none;cursor:crosshair;background:linear-gradient(90deg,color-mix(in srgb,var(--muted) 40%,transparent) 1px,transparent 1px) 0 0/25% 100%,linear-gradient(90deg,var(--line) 1px,transparent 1px) 0 0/6.25% 100%}
+.p-notes b{position:absolute;height:calc(100% / var(--rows,25));display:flex;align-items:center;background:color-mix(in srgb,#ff702c calc(var(--v,1)*100%),var(--peach));border:1px solid #d35217;border-radius:4px;font-size:10px;padding-left:4px;overflow:hidden;color:#441e09;cursor:ew-resize}
+.p-notes b:after{content:'';margin-left:auto;margin-right:3px;height:60%;width:2px;background:#752b1588}
+.p-notes b:hover,#pDraft{background:#ff9959}
+#pHead{position:absolute;top:0;bottom:0;width:2px;background:var(--accent);pointer-events:none}
+#pHead:before{content:'';position:absolute;left:-4px;border:5px solid transparent;border-top:7px solid var(--accent)}
+.p-foot{margin:7px var(--pad);font-size:12px;color:var(--muted)}
+.p-foot button:hover,#pFocus{color:var(--accent)}
+.pianist .workspace{padding-block:0 14px}
+.pianist .seq-head{margin:11px 0 7px}
+.piano-bars svg{opacity:.7}
+@media(max-height:940px){
+  .pianist .bar{height:52px}.pianist .controls{margin-block:8px}
+  .pianist .ivories{height:101px}#pianoKeys{margin-bottom:8px;padding-block:6px 8px}
+  .p-tools{padding-block:6px}.pianist .player{min-height:60px;padding-block:6px}
+  .pianist .workspace{padding-bottom:6px}.pianist .seq-head{margin:4px 0}
+}
+@media(max-width:1250px){
+  .guitars button{padding-inline:8px}.controls,#pianoMix,.p-tools{gap:8px}
+  .p-tools input{width:64px}
+}
+@media(max-width:760px){
+  .guitars{width:100%;overflow-x:auto}.guitars button{flex:auto;font-size:12px;padding-inline:5px}
+  .p-foot span{display:none}.p-tools{font-size:12px}
+  .ivories button{font-size:10px}.ivories .ebony span{display:none}
+}
+@media(max-width:540px){
+  .guitars button{flex-direction:column;gap:2px;height:46px;font-size:10px;padding-inline:2px}
+  .ivories kbd{font-size:9px}.p-tools .spacer{display:none}
+  #pianoMix{flex-wrap:wrap}
+}
+
+@media(max-height:940px){
+  .pianist .editor{margin-bottom:4px}
+  .pianist .ivories{height:clamp(84px,calc(100vh - 661px),101px)}
+  .pianist .ebony{font-size:10px;gap:1px}
+}
+@media(max-height:740px){
+  .pianist .p-foot{margin-block:2px}
+  .pianist .seq-head{margin:0}
+  .pianist .p-row button,.p-notes b{font-size:9px}
+}
+
+@container (height < 310px){
+  .p-row button,.p-notes b{font-size:9px}
+}
+@container (height < 265px){
+  #roll:not(.one-octave) .p-row.shade button{font-size:0}
+  #roll:not(.one-octave) .p-notes b{font-size:0}
+}
+@media(max-width:1000px),(max-height:680px){
+  .pianist .bar{height:44px}
+  .pianist .controls{margin-block:4px;gap:4px}
+  .pianist .guitars button{height:29px;font-size:12px;padding-inline:5px}
+  .pianist .guitars i,.p-tools .spacer,.p-foot span{display:none}
+  .pianist .ivories{height:76px}
+  .pianist .ivory{gap:0;padding-bottom:5px;font-size:10px}
+  .pianist .ebony{gap:0;padding-bottom:7px}
+  #pianoKeys{padding:4px 7px 6px;margin-bottom:4px}
+  .p-tools{padding-block:3px;gap:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}
+  .p-tools>*{flex:none}
+  .p-tools label,.p-tools .btn{font-size:11px;gap:4px}
+  .p-tools .btn,.p-tools select,.p-tools .stepper{height:28px;padding-inline:5px}
+  .p-tools input{width:50px}
+  .p-tools .icon{width:24px;height:24px}
+  .p-foot{margin-block:0;gap:6px;font-size:11px}
+  .pianist .seq-head{margin:0;height:29px}
+  .pianist .seq-head h2{font-size:14px}
+  .pianist .workspace{padding-bottom:2px}
+  .pianist .drum-bars .slot,.pianist .drum-bars .add{height:29px}
+  .pianist .player{min-height:0;padding-block:3px;row-gap:2px}
+  .pianist #play{width:36px;height:36px}
+}
+
+@media(max-width:760px){
+  .pianist .frame{width:98%}
+  .pianist #title{margin-left:5px}
+  .pianist .controls{gap:2px}
+  .pianist .band button,.pianist .guitars button{height:23px}
+  .pianist .switch{font-size:11px}
+  .pianist .ivories{height:60px}
+  .pianist .ivory{padding-bottom:3px;line-height:1}
+  .pianist .ivories kbd{font-size:9px}
+  .p-grid{min-width:0;margin-left:32px}
+  .p-rows{margin-left:-32px}
+  .p-row button{width:32px}
+  .pianist .player,.pianist .player:has(#drumToggle:not([hidden])){gap:3px}
+  .pianist #drumToggle{width:auto;order:0}
+  .pianist .progress{height:15px}
+  .pianist .workspace{display:flex;align-items:center;gap:4px;padding-block:4px}
+  .pianist .seq-head{order:1}
+  .pianist .seq-head h2,.pianist #count,.pianist .seq-head .divider{display:none}
+  .pianist #timeline{flex:1;min-width:0}
+  .pianist #timeline svg[viewBox="0 0 64 24"]{display:none}
+  .pianist .p-foot{font-size:10px}
+  .pianist .p-tools{padding-inline:6px;gap:4px}
+  .pianist .p-tools .btn svg{display:none}
+}
+@media(max-height:560px){
+  .pianist .bar{height:38px}
+  .pianist #pianoKeys{padding-block:2px 3px;margin-bottom:3px}
+  .pianist .ivories{height:58px}
+  .pianist .ivories button{line-height:1;gap:0}
+  .pianist .ivories .ebony span{display:none}
+  .pianist .ivory{padding-bottom:3px}
+  .pianist .p-tools{padding-block:2px}
+  .pianist .p-grid{--rule:14px}
+  .pianist .ruler{height:var(--rule);line-height:1}
+  .pianist .p-rows{height:calc(100% - var(--rule))}
+  .pianist .p-notes{top:var(--rule)}
+}
+
+.p-tools label svg{display:none}
+@media(max-width:820px){
+  .pianist .p-tools{justify-content:space-between}
+  .pianist .p-tools label:has(input),.pianist .p-tools .btn{font-size:0;gap:2px}
+  .pianist .p-tools label svg,.pianist .p-tools .btn svg{display:block}
+  .pianist .p-tools output{display:none}
+  .pianist .p-tools .stepper{min-width:0;padding:0}
+  .pianist .p-tools strong{min-width:52px;font-size:11px}
+  .pianist .p-tools .btn{width:28px}
+}
+
+/* Local project library */
+#deleteProject{color:var(--muted);margin-inline:-5px;width:30px}
+#deleteProject:hover:not(:disabled),.delete-entry:hover{color:#e24936;background:#e2493615}
+dialog:has(#projectLibrary){width:min(580px,95vw);padding-bottom:18px}
+.project-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.project-actions button{font-size:13px;padding:0 12px;gap:6px}
+.project-actions .btn:not(.dark){border:1px solid var(--line)}
+#projectSearch{font-size:13px;background:var(--soft);border-color:var(--line)}
+#projectRows{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;max-height:46dvh;overflow-y:auto;scrollbar-width:thin;margin-bottom:10px}
+.project-row{display:flex;align-items:center;border:1px solid transparent;border-radius:11px;padding-right:6px}
+.project-row:has([aria-current=true]){background:var(--peach);border-color:var(--orange)}
+.project-row:hover:not(:has([aria-current=true])){background:var(--soft)}
+.project-entry{flex:1;justify-content:flex-start;text-align:left;gap:12px;padding:12px}
+.project-entry i{width:38px;height:38px;border-radius:9px;justify-content:center;background:var(--soft);border:1px solid var(--line)}
+.project-entry[aria-current=true] i{background:var(--orange);color:white;border-color:transparent}
+.project-entry span{min-width:0;flex:1}
+.project-entry b,.project-entry small{display:block;text-overflow:ellipsis;overflow:hidden}
+#projectLibrary small,.delete-entry,.project-entry>svg{color:var(--muted)}
+#projectLibrary small{font-size:12px;font-weight:600}
+.project-entry em{font-size:12px;color:var(--accent);font-style:normal}
+#noProjects{text-align:center;padding:12px 0}
+.delete-warning b{overflow-wrap:anywhere}
+dialog:has(.delete-warning) #confirm{background:#c74132;color:white}
+@media(max-width:760px){#deleteProject{margin-inline:0;width:26px}}
+@media(max-width:560px){
+  .project-entry{gap:7px;padding:9px 5px}
+  .project-entry i{width:30px;height:30px}
+  .project-actions button{font-size:12px;padding:0 7px}
+  .project-entry em{font-size:10px}
+  .bar:has(#mcp:not([hidden])) h1{font-size:0;gap:0}
+}

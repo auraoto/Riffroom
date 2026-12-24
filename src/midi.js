@@ -76,6 +76,11 @@ const Midi=(()=>{
       }
       tracks.push(track(bass?'Bass':melody?'Melody':'Chords',messages,end));
     }
+    const keys=[];
+    for(const e of score.events)if(e.track==='piano'){
+      keys.push([e.time*unit,0x94,e.pitch,e.velocity],[(e.time+e.length)*unit,0x84,e.pitch,0]);
+    }
+    if(keys.length)tracks.push(track('Piano',[[0,0xc4,0],[0,0xb4,7,Math.round(project.piano.volume*1.27)],...keys],end));
     const kit=[];
     let openHat;
     for(const ev of score.events){
