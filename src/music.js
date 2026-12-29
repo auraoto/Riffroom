@@ -148,7 +148,7 @@ const Music = (() => {
   }
   const defaultProject = () => ({
     version:1,title:translate('Мой трек'),untitled:true,guitar:'acoustic',drive:0,volume:75,bpm:96,
-    piano:null,drums:null,bass:null,pattern:'six',customPatterns:{},sequence:['Am','F','C','G'],melody:[],backing:false
+    chordParts:null,noteParts:null,tuningHz:440,withBass:false,piano:null,drums:null,bass:null,pattern:'six',customPatterns:{},sequence:['Am','F','C','G'],melody:[],backing:false
   });
   function getPattern(p) {
     return patterns[p.pattern] || p.customPatterns[p.pattern];
@@ -178,40 +178,86 @@ const Music = (() => {
     }
     return name;
   }
-  // Keep the user's other patterns local when sharing a project.
+  // Flat arrays keep legacy files and MIDI positions stable. Section boundaries
+  // are counts of chord cards or note/tab columns, including empty drafts.
+  function parts(p,chord){
+    return (chord?p.chordParts:p.noteParts)??[chord?{size:p.sequence.length,pattern:p.pattern}:{size:p.melody.length}];
+  }
+  function groups(p,chord){
+    let start=0;
+    const items=chord?p.sequence:p.melody;
+    return parts(p,chord).map(part=>{
+      const from=start;
+      start+=part.size;
+      return {...part,items:items.slice(from,start)};
+    });
+  }
+  function setGroups(p,chord,rows){
+    p[chord?'sequence':'melody']=rows.flatMap(row=>row.items);
+    p[chord?'chordParts':'noteParts']=rows.map(({items,name,pattern})=>({
+      size:items.length,...(name?{name}:{}),...(chord?{pattern}:{})
+    }));
+    if(chord)p.pattern=rows[0].pattern;
+  }
+  function parseParts(p,rows,chord){
+    if(rows==null)return null;
+    const bad=()=>{throw Error('Invalid guitar parts')};
+    if(!Array.isArray(rows)||!rows.length||rows.length>128)bad();
+    let size=0;
+    const result=rows.map(row=>{
+      if(!Number.isInteger(row?.size)||row.size<0)bad();
+      if(row.name!==undefined&&(typeof row.name!=='string'||row.name.length>32))bad();
+      const pattern=row.pattern??p.pattern;
+      if(chord&&(typeof pattern!=='string'||!(Object.hasOwn(patterns,pattern)||Object.hasOwn(p.customPatterns,pattern))))bad();
+      size+=row.size;
+      return {size:row.size,...(row.name?{name:row.name}:{}),...(chord?{pattern}:{})};
+    });
+    if(size!==(chord?p.sequence:p.melody).length)bad();
+    return result;
+  }
   function portable(p) {
-    const used=p.customPatterns[p.pattern];
-    return {...p,customPatterns:used?{[p.pattern]:used}:{}};
+    const ids=new Set([p.pattern,...parts(p,true).map(row=>row.pattern)]);
+    const customPatterns=Object.fromEntries([...ids].filter(k=>p.customPatterns[k]).map(k=>[k,p.customPatterns[k]]));
+    return {...p,customPatterns};
   }
   function mergeLibrary(project,library) {
-    const merged={...library};
-    let pattern=project.pattern;
-    const used=project.customPatterns[pattern];
-    if(used){
-      const entries=Object.entries(merged);
-      const match=entries.find(([,item])=>item.name===used.name && item.seq===used.seq && item.split===used.split);
-      const alias=entries.find(([,item])=>{
+    const merged={...library},ids=new Map();
+    function mapId(id){
+      if(ids.has(id))return ids.get(id);
+      const used=project.customPatterns[id];
+      if(!used)return id;
+      const match=Object.entries(merged).find(([,item])=>{
         const suffix=item.name.match(/ \(\d+\)$/)?.[0];
-        return suffix && item.name===used.name.slice(0,32-suffix.length)+suffix &&
-          item.seq===used.seq && item.split===used.split;
+        return (item.name===used.name||suffix&&item.name===used.name.slice(0,32-suffix.length)+suffix)&&
+          item.seq===used.seq&&(item.split||0)===(used.split||0);
       });
-      pattern=(match||alias)?.[0] || nextId(merged);
-      if(!merged[pattern])merged[pattern]={...used,name:uniqueName(used.name,merged)};
+      const next=match?.[0]||nextId(merged);
+      if(!merged[next])merged[next]={...used,name:uniqueName(used.name,merged)};
+      ids.set(id,next);
+      return next;
     }
-    return {...project,pattern,customPatterns:merged};
+    const pattern=mapId(project.pattern);
+    const chordParts=project.chordParts?.map(row=>({...row,pattern:mapId(row.pattern)}))??null;
+    return {...project,pattern,chordParts,customPatterns:merged};
   }
-  // A divided card owns its entire bar. Global split patterns may only pair
-  // adjacent plain cards, so they never consume a locally divided one.
-  function bars(p,pattern=getPattern(p)){
+  function bars(p,override){
     const result=[];
-    for(let i=0;i<p.sequence.length;i++){
-      const entry=p.sequence[i];
-      if(typeof entry!=='string'){
-        result.push({slot:i,keys:[entry.first,entry.second],pattern:entry.beat,local:true});
-      }else{
-        const bar={slot:i,keys:[entry],pattern,local:false};
-        if(pattern.split && typeof p.sequence[i+1]==='string')bar.keys.push(p.sequence[++i]);
-        result.push(bar);
+    let slot=0;
+    const rows=override?[{size:p.sequence.length}]:parts(p,true);
+    for(const row of rows){
+      const pattern=override||patterns[row.pattern]||p.customPatterns[row.pattern];
+      const end=slot+row.size;
+      while(slot<end){
+        const entry=p.sequence[slot];
+        if(typeof entry!=='string'){
+          result.push({slot,keys:[entry.first,entry.second],pattern:entry.beat,local:true});
+          slot++;
+        }else{
+          const bar={slot,keys:[entry],pattern,local:false};
+          slot++;
+          if(pattern.split&&slot<end&&typeof p.sequence[slot]==='string')bar.keys.push(p.sequence[slot++]);
+          result.push(bar);
+        }
       }
     }
     return result;
@@ -229,7 +275,7 @@ const Music = (() => {
           if(t>=from && t<to && stroke!=='-') hits.push({t:t-from,stroke,index:i});
         }
         items.push({key,frets:chords[key].frets,hits,ticks:to-from,pattern,
-          slot:local?slot:slot+j,part:local?j:null,barOffset:local?from:0});
+          slot:local?slot:slot+j,part:local&&keys.length===2?j:null,barOffset:local?from:0});
       }
     }
     return items;
@@ -318,10 +364,24 @@ const Music = (() => {
       if(d.melody)append(p.melody,'lead',true,guitar);
     }else{
       append(main,'main');
+      if(!bass && p.withBass && p.bass)append(p.bass.melody,'bassline',true,'bass');
       if(!isChords && (bass?p.bass.backing:p.backing))append(rhythm,'backing',true,guitar);
     }
     if(p.drums&&((kit&&!keys)||p.drums.enabled))Drums.append(p.drums,total,events);
     events.sort((a,b)=>a.time-b.time);
+    if(!kit&&!bass&&Number.isInteger(p.soloPart)){
+      const rows=parts(p,isChords),row=rows[p.soloPart];
+      if(!row||!row.size)return {events:[],offsets:[],total:0,main:[]};
+      const index=rows.slice(0,p.soloPart).reduce((sum,r)=>sum+r.size,0);
+      const first=isChords?main.findIndex(item=>item.slot===index):index;
+      const after=isChords?main.findIndex(item=>item.slot>=index+row.size):index+row.size;
+      const end=after<0?main.length:after;
+      const from=offsets[first],to=offsets[end]??total;
+      const clip=events.filter(e=>e.time>=from&&e.time<to).map(e=>({...e,time:e.time-from,
+        ...(e.length?{length:Math.min(e.length,to-e.time)}:{})}));
+      return {events:clip,offsets:offsets.slice(first,end).map(t=>t-from),total:to-from,
+        firstIndex:first,main:main.slice(first,end)};
+    }
     return {events,offsets,total,main};
   }
   // Web Audio and MIDI share the same picking order and delays in seconds.
@@ -355,6 +415,8 @@ const Music = (() => {
     }
     if(data?.version!==1 || typeof data.title!=='string' || !data.title.trim() ||
       !['acoustic','electric','bass'].includes(data.guitar) || !inRange(data.drive,0,100) ||
+      (data.tuningHz!==undefined&&!inRange(data.tuningHz,392,493))||
+      (data.withBass!==undefined&&typeof data.withBass!=='boolean')||
       !inRange(data.volume,0,100) || !inRange(data.bpm,40,240) ||
       typeof data.pattern!=='string' || !(Object.hasOwn(patterns,data.pattern)||Object.hasOwn(library,data.pattern)) ||
       typeof data.backing!=='boolean' ||
@@ -362,7 +424,7 @@ const Music = (() => {
       !Array.isArray(data.melody) || data.melody.length>1024 ||
       !data.melody.every(m=>[1,2,4,8,16].includes(m?.ticks) && Array.isArray(m.frets) &&
         m.frets.length===6 && m.frets.every(f=>inRange(f,-1,22)))) throw Error(translate('Некорректный файл проекта'));
-    for(const k in p) p[k]=data[k];
+    for(const k in p)if(data[k]!==undefined)p[k]=data[k];
     p.sequence=data.sequence.map(parseCard);
     p.piano=data.piano==null?null:parsePiano(data.piano);
     p.drums=data.drums==null?null:Drums.parse(data.drums);
@@ -379,11 +441,40 @@ const Music = (() => {
         roots:b.roots,backing:b.backing,guitar:b.guitar};
     }
     p.customPatterns=library;
+    p.chordParts=parseParts(p,data.chordParts,true);
+    p.noteParts=parseParts(p,data.noteParts,false);
+    if(p.chordParts)p.pattern=p.chordParts[0].pattern;
     p.title=p.title.trim().slice(0,60);
     p.untitled=data.untitled!==false&&['Мой трек','My track'].includes(p.title);
     if(p.untitled)p.title=translate('Мой трек');
     p.melody=p.melody.map(({ticks,frets})=>({ticks,frets}));
     return p;
   }
-  return {newPiano,parsePiano,pianoFromChords,tuning,tunings,pitchAt,grooves,phrase,newBass,bassFromChords,changeStrings,names,russian,note,silence,fretsFor,common,types,chords,patterns,getPattern,patternError,nextId,uniqueName,portable,mergeLibrary,defaultProject,bars,strum,size,score,attack,parse};
+  // A single part can be reopened as a normal project. Other parts cannot
+  // leak into playback through a remembered backing or mixer switch.
+  function tracks(p){
+    const available={chords:p.sequence.length,melody:p.melody.length,bass:p.bass?.melody.length,
+      piano:p.piano?.bars.some(bar=>bar.length),drums:p.drums};
+    return Object.keys(available).filter(part=>available[part]);
+  }
+  function isolate(p,part,label=part){
+    if(!tracks(p).includes(part))throw Error('Missing track');
+    const guitar=p.guitar==='bass'?p.bass.guitar:p.guitar;
+    const project={...defaultProject(),title:p.title.slice(0,57-label.length)+' — '+label,
+      untitled:false,bpm:p.bpm,volume:p.volume,sequence:[],guitar};
+    if(part==='chords'||part==='melody'){
+      project.drive=p.drive;project.tuningHz=p.tuningHz;
+      if(part==='chords'){
+        project.chordParts=p.chordParts;project.pattern=p.pattern;project.sequence=p.sequence;project.customPatterns=portable(p).customPatterns;
+      }else {project.melody=p.melody;project.noteParts=p.noteParts;}
+    }else if(part==='bass'){
+      project.guitar='bass';project.bass={...p.bass,backing:false};
+    }else{
+      project[part]={...p[part],chords:false,bass:false,melody:false};
+      if(part==='drums')Object.assign(project.drums,{enabled:false,piano:false});
+    }
+    const mode=part==='melody'?'tabs':part==='bass'?'groove':part;
+    return {project:parse(project),mode,loopEnabled:false};
+  }
+  return {parts,groups,setGroups,tracks,isolate,newPiano,parsePiano,pianoFromChords,tuning,tunings,pitchAt,grooves,phrase,newBass,bassFromChords,changeStrings,names,russian,note,silence,fretsFor,common,types,chords,patterns,getPattern,patternError,nextId,uniqueName,portable,mergeLibrary,defaultProject,bars,strum,size,score,attack,parse};
 })();

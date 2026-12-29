@@ -112,6 +112,8 @@ async function openProjects(initial,examples=[]){
     if(current?.id===item.id)current=null;
   }
   const list=()=>transaction(({info,read,done})=>read(info.getAll(),rows=>done(rows.sort((a,b)=>b.modified-a.modified))));
-  return {start,save,create,load,remove,list,get current(){return current}};
+  // Saving a part leaves the active document and its revision untouched.
+  const savePart=data=>transaction(({write,done})=>done(write(uuid(),data)));
+  return {start,save,savePart,create,load,remove,list,get current(){return current}};
 }
 

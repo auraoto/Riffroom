@@ -57,7 +57,7 @@ function createPlayer(project, getMode, display, status, fail) {
   async function start(preview=false,at=0) {
     cancel();
     const p=project();
-    const score=preview ? Music.score({...p,drums:null,sequence:preview},'chords') : Music.score(p,getMode());
+    const score=preview ? Music.score({...p,soloPart:null,chordParts:null,withBass:false,drums:null,sequence:preview},'chords') : Music.score(p,getMode());
     if(!score.total) return fail(p.guitar==='bass'?translate('Добавьте басовую фразу или ноту'):translate('Добавьте аккорд или ноту, чтобы начать'));
     if(at>=score.total) at=0;
     const token=version;
@@ -95,12 +95,12 @@ function createPlayer(project, getMode, display, status, fail) {
       console.error(e);stop();fail(translate('Не удалось запустить звук. Попробуйте открыть Riffroom в Edge или Chrome.'));
     }
   }
-  async function audition(frets,chord=false,overlap=false) {
+  async function audition(frets,chord=false,overlap=false,tuningHz=null) {
     if(run && !overlap) stop();
     if(!overlap) {version++;Sound.live?.stop()}
     const token=version;
     try {
-      const p=project(),rig=Sound.unlock(p);
+      const p=project(),rig=Sound.unlock(tuningHz?{...p,tuningHz}:p);
       const ev={frets,track:overlap?'live':'preview',stroke:chord?'D':'N',length:14};
       await Sound.warm(p.guitar,[ev]);
       if(token!==version)return;

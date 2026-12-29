@@ -1,12 +1,12 @@
-# Riffroom 1.2
+# Riffroom 1.3
 
 **English** · [Русский](README.ru.md)
 
 Riffroom is an offline music studio for acoustic guitar, electric guitar, bass, piano and drums. Build a chord progression, add a melody, and export your arrangement as audio or MIDI.
 
-**New in 1.2** — [Piano](#piano) adds live playing, keyboard recording and a piano roll. Mix the part with other instruments, save it in the project and export to WAV or MIDI.
+**New in 1.3** — Arrange guitar parts in numbered sections, play with bass and drums, adjust guitar tuning and save individual tracks. You can also delete a custom strum directly from the list.
 
-![Piano in dark mode with bass and drums on bar two](screenshots/piano-en.png)
+![Guitar sequence with six sections and backing tracks](screenshots/guitar-dark-en.png)
 
 **AI control since 1.1** — Use Codex or another assistant over the Model Context Protocol (MCP) to arrange tracks, edit individual parts and control playback in Riffroom.
 
@@ -58,6 +58,8 @@ Try “Use riffroom to read my project, set the tempo to 100 BPM, add a five-str
 
 Access is off by default. While enabled, local software running the same EXE can read and modify the project. Only enable it for trusted clients. An external AI service may receive project data through its client. Edits are autosaved. Export a JSON copy before large changes. The HTML version does not expose MCP.
 
+For MCP, `arrange` accepts `tuningHz`, `withBass`, `chordParts` and `noteParts`. Each part has a `size` in chord cards or note columns and an optional `name`. Chord parts can specify a strum ID in `pattern`. Sizes must add up to the track length. Pass `track` to `export_midi` to isolate `chords`, `melody`, `bass`, `piano` or `drums`.
+
 ## Play your first track
 
 1. Create a chord progression or, if the demos are included, choose **Projects → After Hours** for a four-bar arrangement. **Band demo.wav** is its audio preview. **Пример.json** is a guitar study.
@@ -75,6 +77,16 @@ Choose **Acoustic** or **Electric**. On electric guitar, raise **Distortion** fr
 - **Tabs** — select a cell and type a fret from 0 to 22. Click again to choose a fret visually. Arrow keys move the cursor and Delete clears a cell. Notes in one column play together. Clicking the fretboard advances the cursor.
 - Notes and Tabs edit the same melody. Enable **With chords** to repeat the chord progression under it. Return to Chords to play the accompaniment alone.
 
+### Arrange guitar parts
+
+The **Guitar sequence** row works like the drum sequence. Click a numbered card to edit it. **+ Bar** inserts an empty part after the selection. **Duplicate** creates an independent copy. Drag a card to move it, or click × to delete it. Use the pencil to name a part or split it after a chord card or note column. Use **Ctrl + Z** to undo.
+
+Each part can contain several bars. Its length follows the contents. Empty parts are skipped. Chords have their own sequence with a separate strum per part. Notes and Tabs share another sequence. Each supports up to 128 parts. Existing projects open with one part per track.
+
+Press **Space** to play the sequence in order. **Solo part** limits playback to the selected part. Combine it with **Loop** to practise. Turn on **With bass** and **With drums** to hear the backing while playing guitar. If there is no bassline, choose a groove to generate one from your chords. Create a drum sequence in Drums to make its switch available. Backing follows the guitar track length.
+
+Click **440 Hz** to set the A4 reference for both guitars from 392 to 493 Hz. Preview the note and save. This shifts all six strings together and leaves bass and piano unchanged. Select **440** to reset.
+
 ### Strumming and split bars
 
 Choose a pattern under **Strum**. The small play button previews a bar. A dashed line marks a chord change. In **Split six-stroke**, the change follows the first two downstrokes (↓ ↓ | ↑ ↑ ↓ ↑). **Split eight-stroke** also changes after two downstrokes.
@@ -87,7 +99,7 @@ A global split pattern pairs adjacent ordinary cards. An unpaired card or a card
 
 Click **+** beside the strum name or copy a library pattern. Choose 8 or 16 steps. Pick down, up, mute, bass, skip or one of the three upper strings, then click individual steps. A skip lets notes ring. Mute stops them. Click a matching stroke again to erase it.
 
-For a split, choose the chord change step and leave at least one stroke on each side. Name, preview and save your pattern. The project includes the selected pattern. Other saved patterns remain in the local library.
+For a split, choose the chord change step and leave at least one stroke on each side. Name, preview and save your pattern. The project includes the patterns used by its parts. Click the trash icon next to a custom strum and confirm to remove it. Affected parts in the current project switch to Six-stroke. Split cards keep their own copies. **Ctrl + Z** undoes deletion.
 
 ## Bass
 
@@ -98,6 +110,8 @@ Choose a root and groove in **Bassline**. Click a root, fifth or octave to place
 Use **From chords** to build a bassline that follows guitar changes, including split bars. This replaces the bassline and enables **With guitar**. You can edit the result freely. Regenerate it to follow later chord changes. Accompaniment uses the last guitar with a clean sound and repeats to the end of the bassline.
 
 ## Piano
+
+![Piano in dark mode with bass and drums on bar two](screenshots/piano-en.png)
 
 Choose **Piano** between Bass and Drums. To get started, open a project with chords and click **From chords**. This copies the harmony, including changes within split bars. The original guitar part stays intact. Repeat the import after editing the chords to update the piano part.
 
@@ -127,6 +141,13 @@ Choose an acoustic or electronic kit. Play the pads with the mouse or **A S D F 
 5. Enable **Chords**, **Bass**, **Melody** or **Piano** after creating those parts. Shorter parts repeat to the length of the longest part, rounded up to a whole bar. In guitar or bass mode, enable **With drums** to add the drum sequence.
 
 ## Save and export
+
+Open **Export → Track** and select chords, melody and tabs, bass, piano or drums. **Save track to Projects** makes a separate editable project without switching away from your arrangement. JSON, WAV and MIDI export just that part at its own length without backing. Notes and tabs are two views of one track.
+
+![Exporting a bass track](screenshots/export-en.png)
+
+Choose **Current mix** to export the full project as JSON or the audible mix as WAV or MIDI. Guitar tuning is rendered into WAV and sent as pitch bend on guitar channels in MIDI. The receiving instrument must support pitch bend.
+
 
 **Projects** opens the local library. Search by name, click a row to load it, or use **New project** and **Duplicate**. Riffroom keeps the previous autosave and saves each project separately, including the loop setting. The current project appears first.
 

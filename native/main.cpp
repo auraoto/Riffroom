@@ -364,7 +364,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR args,int show) {
     SystemParametersInfoW(SPI_GETWORKAREA,0,&area,0);
     int w=MulDiv(1360,GetDpiForSystem(),96),h=MulDiv(946,GetDpiForSystem(),96);
     bool maximize=area.right-area.left<=w || area.bottom-area.top<=h;
-    window=CreateWindowExW(0,cls.lpszClassName,L"Riffroom 1.2",WS_OVERLAPPEDWINDOW|WS_CLIPCHILDREN,
+    window=CreateWindowExW(0,cls.lpszClassName,L"Riffroom 1.3",WS_OVERLAPPEDWINDOW|WS_CLIPCHILDREN,
         CW_USEDEFAULT,CW_USEDEFAULT,w,h,nullptr,nullptr,instance,nullptr);
     if (!window) {CoUninitialize();return 1;}
     ShowWindow(window,maximize && show==SW_SHOWNORMAL?SW_SHOWMAXIMIZED:show);

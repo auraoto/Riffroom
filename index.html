@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f7f7f5">
-  <title>Riffroom 1.2</title>
+  <title>Riffroom 1.3</title>
   <script>
     (() => {
       let theme;
@@ -66,6 +66,7 @@
           <button id="drumMode"><i data-icon="drums" data-size="21"></i><span></span></button>
         </div>
         <div id="pianoMix" hidden></div>
+        <button id="guitarHz" class="btn" hidden></button>
         <div id="drumMix" hidden></div>
         <div id="bassSettings" hidden>
           <div class="string-count" role="group" aria-label="Количество струн">
@@ -142,6 +143,12 @@
           <button id="clear" title="Очистить последовательность" aria-label="Очистить"><i data-icon="trash" data-size="17"></i><span>Очистить</span></button>
         </div>
         <div id="timeline"></div>
+        <div id="sectionPanel" role="group" hidden>
+          <div class="section-title"><span id="sectionCount"></span>
+            <button id="editPart" class="icon" data-icon="pen" data-size="15"></button>
+            <div class="spacer"></div><button id="soloPart" aria-pressed="false"></button></div>
+          <div id="guitarSections" class="drum-bars"></div>
+        </div>
       </div>
       <div class="player">
         <div class="buttons">
@@ -155,6 +162,7 @@
           <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Позиция в треке">
           <output id="total">00:10</output>
         </div>
+        <label id="bassToggle" class="switch" hidden><input type="checkbox" id="withBass"><i></i><span></span></label>
         <label id="drumToggle" class="switch" hidden><input type="checkbox" id="withDrums"><i></i><span></span></label>
         <div class="tempo">
           <button id="metro" class="icon toggle" title="Метроном" aria-label="Метроном" aria-pressed="false" data-icon="metronome" data-size="22"></button>

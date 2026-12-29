@@ -941,3 +941,93 @@ dialog:has(.delete-warning) #confirm{background:#c74132;color:white}
   .project-entry em{font-size:10px}
   .bar:has(#mcp:not([hidden])) h1{font-size:0;gap:0}
 }
+
+/* Guitar arrangement and individual parts */
+#guitarHz,.tune-presets button,#soloPart{
+  border:1px solid var(--line);border-radius:8px;font-size:13px;font-weight:700;
+  height:34px;padding:0 10px;gap:6px;background:var(--soft)
+}
+#guitarHz.detuned,#guitarHz:hover,.tune-presets button[aria-pressed=true],
+#soloPart[aria-pressed=true]{color:var(--accent);border-color:var(--orange);background:var(--peach)}
+#bassToggle{font-size:12px;gap:7px}
+.player:has(#bassToggle:not([hidden])){column-gap:clamp(10px,1.5vw,25px)}
+.tune-row,.tune-presets{display:flex;align-items:center;gap:8px}
+.tune-row #hzNumber{width:75px;margin:0}
+#hzRange{flex:1}
+.tune-presets{margin:16px 0 20px;flex-wrap:wrap}
+.tune-presets button{flex:1;padding:0 6px}
+.pattern-row .remove-beat:hover{color:#e24936;background:#e2493615}
+.track-export label{font-size:13px;color:var(--muted)}
+#exportPart{width:100%;margin-top:5px}
+#exportInfo{white-space:pre-line}
+#savePart{color:var(--accent)}
+@media(min-width:1321px) and (max-width:1399px){
+  .guitar-view .controls:has(.drive:not([hidden])) .guitars button{padding-inline:clamp(5px,9vw - 113px,13px)}
+}
+@media(max-width:1320px){
+  .controls:has(#guitarHz:not([hidden])){gap:8px}
+  .controls:has(#guitarHz:not([hidden])) .guitars button{padding-inline:7px}
+  .drive input{width:83px}
+}
+@media(max-width:1170px){
+  .controls:has(#guitarHz:not([hidden])) .guitars i{display:none}
+  .controls:has(#guitarHz:not([hidden])) .divider{display:none}
+}
+@media(max-width:980px){
+  .player:has(#bassToggle:not([hidden])) #loop span{display:none}
+  .player:has(#bassToggle:not([hidden])) #loop{width:32px;padding:0}
+  .player:has(#bassToggle:not([hidden])){column-gap:7px}
+}
+@media(max-width:760px){
+  .player:has(#bassToggle:not([hidden])) #bassToggle{order:1}
+  .player:has(#bassToggle:not([hidden])) #drumToggle{width:auto}
+}
+
+.section-title,#guitarSections,#splitPoint{display:flex;align-items:center;gap:7px}
+.section-title{margin:8px 0 6px}
+#sectionCount{color:var(--muted);font-size:13px}
+#editPart{height:26px;color:var(--muted)}
+#soloPart{height:26px;font-size:12px}
+#guitarSections{position:relative;overflow-x:auto;padding-bottom:2px;scrollbar-width:thin}
+#guitarSections .main span{max-width:170px;overflow:hidden;text-overflow:ellipsis}
+#splitPoint{justify-content:space-between}
+#partCut{max-width:55%}
+.guitar-view .workspace{padding-block:14px}
+.guitar-view .editor{margin-bottom:5px}
+.guitar-view .seq-head{margin:10px 0 6px}
+@media(min-width:971px){
+  .guitar-view .editor{--extra-space:clamp(0px,5vh - 37px,9px)}
+  .guitar-view .player{padding-block:calc(10px + var(--extra-space))}
+  .guitar-view .section-title{margin:calc(5px + .75 * var(--extra-space)) 0 calc(5px + .5 * var(--extra-space))}
+  #guitarSections{gap:10px;padding-bottom:calc(4px + .75 * var(--extra-space))}
+  #guitarSections .slot,#guitarSections .add{height:calc(40px + .5 * var(--extra-space))}
+  #guitarSections .main{min-width:50px;padding-inline:9px}
+  #guitarSections .add{padding-inline:15px;gap:7px;font-size:13px}
+}
+.guitar-view .controls{margin-block:16px 12px}
+@media(min-width:971px) and (max-height:1000px){
+  .guitar-view .controls{margin-block:8px}
+  .guitar-view .wood{height:clamp(128px,calc(28vh - 60px),220px)}
+  .guitar-view .workspace,.guitar-view .editor:has(.tabs) .workspace{padding-block:8px}
+  .guitar-view .seq-head,.guitar-view .editor:has(.tabs) .seq-head{margin:3px 0}
+  .guitar-view .editor{margin-bottom:4px}
+  .guitar-view .chord{height:clamp(88px,calc(20vh - 55px),130px)}
+  .guitar-view .fret-labels{margin-bottom:0}
+}
+@media(max-width:760px){
+  #soloPart{font-size:11px;padding-inline:5px}
+}
+@media(max-width:440px){#sectionCount{display:none}}
+
+@media(min-width:971px) and (max-height:1030px){
+  .guitar-view .editor:has(.tabs) .tab-tag,.guitar-view .editor:has(.tabs) .cell{height:clamp(20px,calc(2.5vh + 1px),25px)}
+  .guitar-view .editor:has(.tabs) .tab-tools{flex-wrap:nowrap}
+  .guitar-view .tab-tools .hint{font-size:11px;white-space:normal}
+  .guitar-view .editor:has(.tabs) .workspace{padding-block:5px}
+}
+@media(min-width:971px) and (max-height:740px){
+  .guitar-view .bar{height:52px}
+  .guitar-view .tab-tools .hint{display:none}
+  .guitar-view .wood{height:128px}
+  .guitar-view .drive{gap:4px}
+}

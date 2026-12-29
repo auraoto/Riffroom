@@ -67,6 +67,13 @@ const Midi=(()=>{
         });
       }
       const messages=[[0,0xc0|channel,program]];
+      if(!bass && project.tuningHz && project.tuningHz!==440){
+        // Set the bend range explicitly to two semitones on guitar channels only.
+        const bend=Math.max(0,Math.min(16383,Math.round(8192+4096*12*Math.log2(project.tuningHz/440))));
+        for(const [cc,v] of [[101,0],[100,0],[6,2],[38,0],[101,127],[100,127]])
+          messages.push([0,0xb0|channel,cc,v]);
+        messages.push([0,0xe0|channel,bend&127,bend>>7],[end,0xe0|channel,0,64]);
+      }
       // A unison on two tab strings has one MIDI pitch on this channel.
       const lastAt=new Map();
       for(const n of notes) {

@@ -45,7 +45,7 @@ const StudioEdit=(()=>{
       default:throw Error('Unknown command');
     }
     const p=structuredClone(original);
-    for(const key of ['bpm','drive','volume','backing'])if(a[key]!==undefined)p[key]=a[key];
+    for(const key of ['bpm','drive','volume','backing','tuningHz','withBass'])if(a[key]!==undefined)p[key]=a[key];
     if(a.title){p.title=a.title;p.untitled=false}
     const guitar=p.guitar==='bass'?p.bass.guitar:p.guitar;
     const voice=a.guitar&&a.guitar!=='bass'?a.guitar:guitar;
@@ -68,6 +68,11 @@ const StudioEdit=(()=>{
       const beat=Music.getPattern(p);
       return {first:keys[0],second:keys[1],beat:beat.split?beat:p.pattern==='eight'?Music.patterns.split:Music.patterns.splitSix};
     });
+    if(a.chords)p.chordParts=null;
+    if(a.notes||a.tabs)p.noteParts=null;
+    if(a.strum||a.pattern)for(const row of p.chordParts||[])row.pattern=p.pattern;
+    if(a.chordParts)p.chordParts=a.chordParts.map(row=>({...row,pattern:row.pattern??p.pattern}));
+    if(a.noteParts)p.noteParts=a.noteParts;
     if(a.notes&&a.tabs)throw Error('Notes and tabs share a track');
     if(a.notes||a.tabs)p.melody=steps(a.notes??a.tabs,6);
     let view=a.view??(a.drums?'drums':a.piano?'piano':a.guitar==='bass'?'bass':a.guitar?'chords':a.bass?'bass':
@@ -105,6 +110,7 @@ const StudioEdit=(()=>{
     }
     if(a.drums?.piano&&!p.piano?.bars.some(b=>b.length))throw Error('Create piano notes first');
     if(a.drums||view==='drums')p.drums=drums(p.drums,a.drums??{});
+    if(a.withBass&&!p.bass?.melody.length)throw Error('Create a bassline first');
     if(a.drums?.bass&&!p.bass?.melody.length)throw Error('Create a bassline first');
     if(a.drums?.melody&&!p.melody.length)throw Error('Create a melody first');
     if(a.drums?.chords&&!p.sequence.length)throw Error('Create chords first');

@@ -117,6 +117,7 @@ const Sound=(() => {
       this.update(p,true);
     }
     update(p,initial=false) {
+      this.guitarRate=(p.tuningHz??440)/440;
       const d=p.guitar==='electric' ? p.drive/100 : 0;
       this.input.frequency.value=p.guitar==='bass'?22:62;
       const set=(node,x)=>{
@@ -206,7 +207,7 @@ const Sound=(() => {
         this.release(key,at);
         const source=ctx.createBufferSource();
         source.buffer=buffer;
-        source.playbackRate.value=2**((pitch-root)/12);
+        source.playbackRate.value=2**((pitch-root)/12)*(guitar==='bass'?1:this.guitarRate);
         const loud=stroke==='N' ? .84/Math.sqrt(order.length) : pick ? .64 : stroke==='U' ? .31 : .41;
         const velocity=vol*loud*level*(j===0?1.06:1)*(event.index===0?1.08:1);
         const amp=gain(ctx,velocity),cut=gain(ctx,1);

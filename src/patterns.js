@@ -1,7 +1,7 @@
 'use strict';
 
 // The editor owns an isolated draft. Auditioning never changes the project.
-function createPatternUI({project,modal,commit,stop,previewChords,strokeLine}) {
+function createPatternUI({project,modal,commit,stop,previewChords,strokeLine,currentId,chooseId}) {
   const dialog=document.querySelector('#dialog');
   const find=selector=>dialog.querySelector(selector);
   const symbols={D:tr('Вниз'),U:tr('Вверх'),X:tr('Глушение'),B:tr('Бас'),'-':tr('Пропуск'),1:tr('1-я струна'),2:tr('2-я струна'),3:tr('3-я струна')};
@@ -21,7 +21,7 @@ function createPatternUI({project,modal,commit,stop,previewChords,strokeLine}) {
       for(const [id,item] of Object.entries(items)) {
         const row=document.createElement('div');
         row.className='pattern-row';
-        const chosen=id===p.pattern;
+        const chosen=id===currentId();
         row.innerHTML=`<button class="choose-beat ${chosen?'chosen':''}" data-pattern="${id}">
           <span class="beat-name"></span><span class="arrows">${strokeLine(item)}</span></button>
           ${own?`<button class="icon edit-beat" title="${tr('Изменить бой')}" aria-label="${tr('Изменить бой')}">`+icon('pen',16)+'</button>':''}
@@ -32,9 +32,18 @@ function createPatternUI({project,modal,commit,stop,previewChords,strokeLine}) {
         choose.setAttribute('aria-pressed',chosen);
         choose.onclick=()=>{
           dialog.close();
-          if(!chosen)commit(()=>p.pattern=id);
+          if(!chosen)commit(()=>chooseId(id));
         };
-        if(own)row.querySelector('.edit-beat').onclick=()=>edit(id);
+        if(own){
+          row.querySelector('.edit-beat').onclick=()=>edit(id);
+          const remove=document.createElement('button');
+          remove.className='icon remove-beat';
+          remove.title=tr('Удалить бой');
+          remove.setAttribute('aria-label',remove.title+' · '+item.name);
+          remove.innerHTML=icon('trash',17);
+          remove.onclick=()=>confirmDelete(id,showLibrary);
+          row.append(remove);
+        }
         row.querySelector('.copy-beat').onclick=()=>edit(null,item);
         container.append(row);
       }
@@ -44,6 +53,24 @@ function createPatternUI({project,modal,commit,stop,previewChords,strokeLine}) {
     find('#createBeat').onclick=()=>edit();
   }
 
+  function confirmDelete(id,back){
+    const p=project(),item=p.customPatterns[id];
+    modal(tr('Удалить бой?'),`<p id="deleteText"></p><div class="dialog-actions">
+      <button class="btn" id="cancelDelete">${tr('Отмена')}</button>
+      <button class="btn dark" id="confirmDelete">${tr('Удалить')}</button></div>`);
+    find('#deleteText').textContent=tr('Бой «')+item.name+tr('» исчезнет из библиотеки.')+
+      (Music.parts(p,true).some(row=>row.pattern===id)?local(' Parts using it will switch to Six-stroke.',' В частях с этим боем включится «Шестёрка».'):'')+
+      local(' Bar overrides keep their copies.',' В отдельных тактах останутся сохранённые копии.');
+    find('#cancelDelete').onclick=back;
+    find('#confirmDelete').onclick=()=>{
+      commit(()=>{
+        delete p.customPatterns[id];
+        if(p.pattern===id)p.pattern='six';
+        for(const row of p.chordParts||[])if(row.pattern===id)row.pattern='six';
+      });
+      showLibrary();
+    };
+  }
   function edit(id=null,copy=null) {
     stop();
     const p=project();
@@ -176,27 +203,10 @@ function createPatternUI({project,modal,commit,stop,previewChords,strokeLine}) {
       }
       const key=id||Music.nextId(library);
       leave();dialog.close();
-      commit(()=>{p.customPatterns[key]=item;p.pattern=key});
+      commit(()=>{p.customPatterns[key]=item;chooseId(key)});
     };
     if(id)find('#deleteBeat').onclick=()=>{
-      cleanup();
-      const editor=find('.beat-editor');
-      editor.hidden=true;
-      const prompt=document.createElement('section');
-      prompt.innerHTML=`<p id="deleteText"></p><div class="dialog-actions">
-        <button class="btn" id="cancelDelete">${tr('Отмена')}</button>
-        <button class="btn dark" id="confirmDelete">${tr('Удалить')}</button></div>`;
-      dialog.append(prompt);
-      find('h2').textContent=tr('Удалить бой?');
-      find('#deleteText').textContent=tr('Бой «')+original.name+tr('» исчезнет из библиотеки.')+
-        (id===p.pattern?tr(' Для текущего трека включится «Шестёрка».'):'');
-      find('#cancelDelete').onclick=()=>{
-        prompt.remove();editor.hidden=false;find('h2').textContent=tr('Изменить бой');
-      };
-      find('#confirmDelete').onclick=()=>{
-        leave();dialog.close();
-        commit(()=>{delete p.customPatterns[id];if(p.pattern===id)p.pattern='six'});
-      };
+      leave();confirmDelete(id,()=>edit(id));
     };
     status(false);drawGrid();
   }
